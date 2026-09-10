@@ -1,7 +1,27 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-export default clerkMiddleware(async (_auth, req) => {
+export default function middleware(req: NextRequest, ev: any) {
+  const hasClerkKeys =
+    Boolean(process.env.CLERK_SECRET_KEY) &&
+    Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
+  if (hasClerkKeys) {
+    return clerkMiddleware(async (_auth, request) => {
+      const res = NextResponse.next();
+      if (!request.cookies.get('aeroflow_passenger_id')) {
+        const newGuestId = `passenger_${crypto.randomUUID().slice(0, 12)}`;
+        res.cookies.set('aeroflow_passenger_id', newGuestId, {
+          httpOnly: true,
+          sameSite: 'lax',
+          path: '/',
+        });
+      }
+      return res;
+    })(req, ev);
+  }
+
+  // Graceful fallback for initial deployments before environment variables are added
   const res = NextResponse.next();
   if (!req.cookies.get('aeroflow_passenger_id')) {
     const newGuestId = `passenger_${crypto.randomUUID().slice(0, 12)}`;
@@ -12,7 +32,7 @@ export default clerkMiddleware(async (_auth, req) => {
     });
   }
   return res;
-});
+}
 
 export const config = {
   matcher: [

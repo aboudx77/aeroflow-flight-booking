@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   description: "Direct-carrier flight engine with AI semantic destination advisor, two-phase Redis seat locking, and dynamic luggage selection.",
 };
 
+const clerkPublishableKey =
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||
+  "pk_test_b25lLWd1bGwtMjkwMS5jbGVyay5hY2NvdW50cy5kZXYk";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,7 +29,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-[#15110e] text-[#ece6dc] selection:bg-[#d97a2c]/30">
-        <ClerkProvider>
+        <ClerkProvider publishableKey={clerkPublishableKey}>
           {/* Header matching user screenshot */}
           <header className="flex h-16 items-center justify-between border-b border-[rgba(236,230,220,0.08)] bg-[#15110e]/95 px-4 sm:px-6 backdrop-blur-md sticky top-0 z-50 gap-4">
             {/* Left: AeroFlow Carrier Engine Logo */}
