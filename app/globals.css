@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+:root {
+  --background: #15110e;
+  --foreground: #ece6dc;
+
+  /* Vinyl Noir Tokens */
+  --vn-stage: #15110e;
+  --vn-lift: #1c1815;
+  --vn-card: #262220;
+  --vn-bone: #ece6dc;
+  --vn-bone-50: #8a8278;
+  --vn-amber: #d97a2c;
+  --vn-amber-soft: rgba(217, 122, 44, 0.14);
+  --vn-border-card: rgba(236, 230, 220, 0.08);
+  --vn-border-divider: rgba(236, 230, 220, 0.10);
+  --vn-shadow-card: rgba(0, 0, 0, 0.4) 0 1px 0 inset, rgba(0, 0, 0, 0.5) 0 8px 24px -12px;
+  --vn-shadow-btn: rgba(0, 0, 0, 0.3) 0 1px 2px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+body {
+  background-color: var(--vn-stage);
+  color: var(--vn-bone);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Vinyl Noir Utility Classes */
+.font-display-italic {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.font-display {
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+
+.font-mono-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.vn-card {
+  background-color: var(--vn-lift);
+  border: 1px solid var(--vn-border-card);
+  border-radius: 10px;
+  box-shadow: var(--vn-shadow-card);
+}
+
+.vn-card-secondary {
+  background-color: var(--vn-card);
+  border: 1px solid var(--vn-border-card);
+  border-radius: 10px;
+  box-shadow: var(--vn-shadow-card);
+}
+
+.vn-btn-primary {
+  background-color: var(--vn-bone);
+  color: var(--vn-stage);
+  border-radius: 9999px;
+  padding: 11px 22px;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  box-shadow: var(--vn-shadow-btn);
+  transition: all 180ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+}
+.vn-btn-primary:hover {
+  background-color: rgba(217, 122, 44, 0.92);
+  color: var(--vn-bone);
+  box-shadow: 0 4px 20px -8px rgba(217, 122, 44, 0.4);
+}
+
+.vn-btn-secondary {
+  background-color: var(--vn-card);
+  color: var(--vn-bone);
+  border: 1px solid var(--vn-border-divider);
+  border-radius: 9999px;
+  padding: 11px 22px;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  transition: all 180ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vn-btn-secondary:hover {
+  background-color: var(--vn-lift);
+  border-color: rgba(236, 230, 220, 0.18);
+}
+
+.vn-btn-outline {
+  background-color: transparent;
+  color: var(--vn-bone);
+  border: 1px solid rgba(236, 230, 220, 0.18);
+  border-radius: 9999px;
+  padding: 11px 22px;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  transition: all 180ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.vn-btn-outline:hover {
+  background-color: rgba(236, 230, 220, 0.06);
+}
+
+.vn-btn-ghost {
+  background-color: transparent;
+  color: var(--vn-bone-50);
+  border-radius: 9999px;
+  padding: 11px 16px;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  transition: all 180ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+}
+.vn-btn-ghost:hover {
+  color: var(--vn-bone);
+  background-color: rgba(236, 230, 220, 0.04);
+}
