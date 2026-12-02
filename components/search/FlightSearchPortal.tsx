@@ -412,9 +412,9 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
             )}
 
             {/* Main Search Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-6 lg:grid-cols-12 gap-3 items-stretch">
               {/* Origin -> Destination */}
-              <div className="md:col-span-4 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+              <div className="min-w-0 md:col-span-3 lg:col-span-4 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565]">
                     Route (Origin to Destination)
@@ -442,7 +442,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                       Origin airport
                     </label>
                     <Select value={originCode} onValueChange={handleOriginChange}>
-                      <SelectTrigger id="origin-select" className="min-h-[40px] h-10 px-2 text-xs sm:text-sm">
+                      <SelectTrigger id="origin-select" className="min-h-[40px] h-10 px-2 text-xs sm:text-sm whitespace-nowrap min-w-0">
                         <SelectValue placeholder="From: All" />
                       </SelectTrigger>
                       <SelectContent>
@@ -466,7 +466,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                     >
                       <SelectTrigger
                         id="destination-select"
-                        className="min-h-[40px] h-10 px-2 text-xs sm:text-sm"
+                        className="min-h-[40px] h-10 px-2 text-xs sm:text-sm whitespace-nowrap min-w-0"
                       >
                         <SelectValue placeholder="To: All" />
                       </SelectTrigger>
@@ -484,7 +484,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
               </div>
 
               {/* Departure Date */}
-              <div className="md:col-span-3 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+              <div className="min-w-0 md:col-span-3 lg:col-span-2 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565]">
                     Departure Date
@@ -539,7 +539,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
               </div>
 
               {/* Cabin Class */}
-              <div className="md:col-span-2 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+              <div className="min-w-0 md:col-span-2 lg:col-span-2 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
                 <label
                   htmlFor="cabin-select"
                   className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565] mb-1 block"
@@ -552,7 +552,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                     startResultsTransition(() => setCabinClass(val))
                   }
                 >
-                  <SelectTrigger id="cabin-select" className="min-h-[40px] h-10 px-2 text-sm">
+                  <SelectTrigger id="cabin-select" className="min-h-[40px] h-10 px-2 text-sm whitespace-nowrap min-w-0">
                     <SelectValue placeholder="All Cabins" />
                   </SelectTrigger>
                   <SelectContent>
@@ -564,7 +564,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
               </div>
 
               {/* Passengers */}
-              <div className="md:col-span-1 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+              <div className="min-w-0 md:col-span-2 lg:col-span-2 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
                 <label
                   htmlFor="passengers-select"
                   className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565] mb-1 block"
@@ -579,8 +579,8 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                     )
                   }
                 >
-                  <SelectTrigger id="passengers-select" className="min-h-[40px] h-10 px-1.5 text-sm font-mono tabular-nums">
-                    <div className="flex items-center gap-1.5">
+                  <SelectTrigger id="passengers-select" className="min-h-[40px] h-10 px-2 text-sm font-mono tabular-nums whitespace-nowrap min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                       <Users className="w-3.5 h-3.5 text-[#4B5565] shrink-0" />
                       <SelectValue />
                     </div>
@@ -595,14 +595,14 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
               </div>
 
               {/* Primary Search CTA (10% Signal Orange Accent) */}
-              <div className="md:col-span-2 flex items-stretch">
+              <div className="min-w-0 md:col-span-2 lg:col-span-2 flex items-stretch">
                 <button
                   type="button"
                   onClick={() => {
                     const el = document.getElementById('flights-results-section');
                     el?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="w-full ae-btn-primary rounded-xl px-4 py-3 text-sm font-semibold gap-2"
+                  className="w-full h-full min-h-[44px] ae-btn-primary rounded-xl! px-4 py-3 text-sm font-semibold gap-2 whitespace-nowrap"
                 >
                   <Search className="w-4 h-4 shrink-0" />
                   <span className="font-mono tabular-nums">
