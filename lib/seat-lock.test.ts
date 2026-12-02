@@ -4,7 +4,6 @@ import {
   getLockedSeatsForFlight,
   isSeatLocked,
   getSeatLockHolder,
-  getSeatLockKey,
 } from './seat-lock';
 import type { Redis } from '@upstash/redis';
 

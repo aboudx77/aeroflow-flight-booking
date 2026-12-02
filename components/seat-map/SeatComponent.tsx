@@ -27,35 +27,35 @@ export const SeatComponent: React.FC<SeatComponentProps> = ({
   let badgeContent: React.ReactNode = null;
 
   if (isSelectedByMe) {
-    // Vinyl Noir Primary Pill Voice: Bone-warm fill with dark charcoal ink
     stateStyles =
-      'bg-[#ece6dc] text-[#15110e] border-[#ece6dc] shadow-[0_1px_2px_rgba(0,0,0,0.3)] scale-105 z-20 font-bold';
-    badgeContent = <Check className="w-3.5 h-3.5 text-[#15110e] stroke-[2.5]" />;
+      'bg-[#E84D22] text-white border-[#E84D22] shadow-sm scale-[1.04] z-20 font-bold';
+    badgeContent = (
+      <div className="flex flex-col items-center leading-none gap-0.5">
+        <Check className="w-3 h-3 text-white stroke-[2.75]" />
+        <span className="font-mono text-[10px] font-bold">{seat.seatNumber}</span>
+      </div>
+    );
   } else if (isBooked) {
-    // Vinyl Noir Disabled / Muted: deep charcoal, 0.45 opacity, bone-50 text
     stateStyles =
-      'bg-[#15110e] border-[rgba(236,230,220,0.04)] text-[#8a8278] opacity-45 pointer-events-none select-none';
+      'bg-[#EAE8E2] border-transparent text-[#4B5565]/55 select-none';
     cursorStyle = 'cursor-not-allowed';
-    badgeContent = <User className="w-3 h-3 text-[#8a8278]" />;
+    badgeContent = <User className="w-3.5 h-3.5 text-[#4B5565]/55" />;
   } else if (isHeldByOther) {
-    // Vinyl Noir Accent: Burnt amber border + amber-soft background, pulsing
     stateStyles =
-      'bg-[rgba(217,122,44,0.14)] border-[#d97a2c] text-[#d97a2c] shadow-[0_4px_20px_-8px_rgba(217,122,44,0.4)] animate-pulse pointer-events-none select-none';
+      'bg-[#0F1A2E]/10 border-[#0F1A2E]/35 text-[#0F1A2E] select-none';
     cursorStyle = 'cursor-not-allowed';
-    badgeContent = <Lock className="w-3 h-3 text-[#d97a2c]" />;
+    badgeContent = <Lock className="w-3.5 h-3.5 text-[#0F1A2E]" />;
   } else if (isBusiness) {
-    // Vinyl Noir Secondary Surface: Card #262220 with hairline
     stateStyles =
-      'bg-[#262220] border-[rgba(236,230,220,0.12)] text-[#ece6dc] hover:border-[#d97a2c] hover:bg-[rgba(217,122,44,0.10)] hover:scale-105';
+      'bg-[#F4F3EF] border-[#0F1A2E]/30 text-[#0F1A2E] hover:border-[#E84D22] hover:bg-[#E84D22]/[0.08]';
   } else {
-    // Vinyl Noir Stage Lift: #1c1815 with hairline
     stateStyles =
-      'bg-[#1c1815] border-[rgba(236,230,220,0.08)] text-[#ece6dc] hover:border-[#d97a2c] hover:bg-[rgba(217,122,44,0.10)] hover:scale-105';
+      'bg-white border-[#0F1A2E]/20 text-[#0F1A2E] hover:border-[#E84D22] hover:bg-[#E84D22]/[0.08]';
   }
 
   const dimensions = isBusiness
-    ? 'w-12 h-14 sm:w-14 sm:h-16 rounded-[10px]'
-    : 'w-9 h-11 sm:w-10 sm:h-12 rounded-[6px]';
+    ? 'w-12 h-14 sm:w-14 sm:h-16 rounded-lg'
+    : 'w-10 h-11 sm:w-10 sm:h-12 rounded-md';
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -69,110 +69,100 @@ export const SeatComponent: React.FC<SeatComponentProps> = ({
         type="button"
         disabled={isBooked || isHeldByOther || isHolding}
         onClick={handleClick}
-        aria-label={`Seat ${seat.seatNumber} (${seat.class}, ${seat.visualStatus})`}
-        className={`relative flex flex-col items-center justify-between p-1.5 transition-all duration-200 border ${dimensions} ${stateStyles} ${cursorStyle} focus:outline-none`}
+        aria-pressed={isSelectedByMe}
+        aria-label={`Seat ${seat.seatNumber}, ${seat.class} class, ${
+          isSelectedByMe
+            ? 'selected by you'
+            : isBooked
+            ? 'booked'
+            : isHeldByOther
+            ? 'held by another passenger'
+            : `available, ${seat.baggageAllowanceKg}kg included`
+        }`}
+        className={`relative flex flex-col items-center justify-between p-1 transition-[transform,background-color,border-color] duration-150 border ${dimensions} ${stateStyles} ${cursorStyle} active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-[#0F1A2E]`}
       >
-        {/* Headrest Indentation Contour */}
         <div
-          className={`w-4/5 h-2 rounded-t-[2px] transition-colors ${
+          className={`w-4/5 h-1.5 rounded-t-xs ${
             isSelectedByMe
-              ? 'bg-[#15110e]/20'
+              ? 'bg-white/30'
               : isBooked
-              ? 'bg-[#8a8278]/20'
+              ? 'bg-[#4B5565]/20'
               : isHeldByOther
-              ? 'bg-[#d97a2c]/30'
-              : isBusiness
-              ? 'bg-[rgba(236,230,220,0.12)]'
-              : 'bg-[rgba(236,230,220,0.08)] group-hover:bg-[#d97a2c]/30'
+              ? 'bg-[#0F1A2E]/25'
+              : 'bg-[#0F1A2E]/12'
           }`}
         />
 
-        {/* Center Seat Indicator / Letter */}
-        <div className="flex items-center justify-center flex-1 my-0.5">
+        <div className="flex items-center justify-center flex-1">
           {badgeContent ? (
             badgeContent
           ) : (
-            <span
-              className={`font-mono text-xs font-medium tracking-tight ${
-                isSelectedByMe
-                  ? 'text-[#15110e]'
-                  : isBusiness
-                  ? 'text-[#ece6dc]'
-                  : 'text-[#ece6dc]'
-              }`}
-            >
+            <span className="font-mono tabular-nums text-[11px] font-semibold tracking-tight text-[#0F1A2E]">
               {seat.seatNumber}
             </span>
           )}
         </div>
 
-        {/* Bottom Seat Edge */}
         <div
-          className={`w-full h-1 rounded-b-[2px] ${
+          className={`w-full h-1 rounded-b-xs ${
             isSelectedByMe
-              ? 'bg-[#15110e]/40'
+              ? 'bg-white/40'
               : isBooked
-              ? 'bg-[#8a8278]/20'
+              ? 'bg-[#4B5565]/15'
               : isHeldByOther
-              ? 'bg-[#d97a2c]'
-              : isBusiness
-              ? 'bg-[rgba(236,230,220,0.16)] group-hover:bg-[#d97a2c]'
-              : 'bg-[rgba(236,230,220,0.08)] group-hover:bg-[#d97a2c]'
+              ? 'bg-[#0F1A2E]/40'
+              : 'bg-[#0F1A2E]/10 group-hover:bg-[#E84D22]/60'
           }`}
         />
 
-        {/* Subtle Business Class Corner Notch */}
         {isBusiness && isAvailable && (
-          <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#d97a2c]/60" />
+          <span
+            aria-hidden="true"
+            className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#0F1A2E]/45"
+          />
         )}
       </button>
 
-      {/* Tooltip in Vinyl Noir Editorial Style */}
-      <div className="pointer-events-none absolute bottom-full mb-2 hidden group-hover:flex flex-col items-center z-50 transition-opacity duration-200">
-        <div className="w-52 p-3 rounded-[10px] bg-[#1c1815] border border-[rgba(236,230,220,0.10)] shadow-[rgba(0,0,0,0.4)_0_1px_0_inset,rgba(0,0,0,0.5)_0_8px_24px_-12px] text-left">
-          <div className="flex items-center justify-between border-b border-[rgba(236,230,220,0.08)] pb-1.5 mb-2">
-            <span className="font-display-italic text-lg text-[#ece6dc]">
+      {/* Desktop Hover Tooltip */}
+      <div className="pointer-events-none absolute bottom-full mb-2 hidden lg:group-hover:flex flex-col items-center z-50">
+        <div className="w-52 p-3 rounded-xl bg-[#0F1A2E] text-white shadow-[0_12px_28px_-10px_rgba(15,26,46,0.45)] text-left">
+          <div className="flex items-center justify-between border-b border-white/15 pb-1.5 mb-2">
+            <span className="font-mono font-bold text-sm">
               Seat {seat.seatNumber}
             </span>
-            <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[3px] bg-[#262220] text-[#ece6dc] border border-[rgba(236,230,220,0.08)]">
+            <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-white/10 text-[#D8E0EE]">
               {seat.class}
             </span>
           </div>
 
-          <div className="space-y-1 text-[11px] text-[#8a8278]">
+          <div className="space-y-1 text-[11px] text-[#D8E0EE]">
             <div className="flex justify-between">
-              <span>Status:</span>
-              <span
-                className={`font-medium ${
-                  isSelectedByMe
-                    ? 'text-[#ece6dc]'
-                    : isBooked
-                    ? 'text-[#8a8278]'
-                    : isHeldByOther
-                    ? 'text-[#d97a2c]'
-                    : 'text-[#ece6dc]'
-                }`}
-              >
+              <span>Status</span>
+              <span className="font-semibold text-white">
                 {isSelectedByMe
-                  ? 'Selected by You'
+                  ? 'Selected by you'
                   : isBooked
-                  ? 'Booked (PostgreSQL)'
+                  ? 'Booked'
                   : isHeldByOther
-                  ? 'Held (Redis 10m TTL)'
+                  ? 'Held (10m)'
                   : 'Available'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Included Luggage:</span>
-              <span className="text-[#ece6dc] font-mono">{seat.baggageAllowanceKg} kg</span>
+              <span>Included bag</span>
+              <span className="font-mono tabular-nums text-white">
+                {seat.baggageAllowanceKg} kg
+              </span>
             </div>
             <div className="flex justify-between">
-              <span>Extra Luggage:</span>
-              <span className="text-[#ece6dc] font-mono">${seat.extraBaggagePricePerKg}/kg</span>
+              <span>Extra rate</span>
+              <span className="font-mono tabular-nums text-white">
+                ${seat.extraBaggagePricePerKg}/kg
+              </span>
             </div>
           </div>
         </div>
-        <div className="w-2 h-2 -mt-1 bg-[#1c1815] border-r border-b border-[rgba(236,230,220,0.10)] transform rotate-45" />
+        <div className="w-2 h-2 -mt-1 bg-[#0F1A2E] rotate-45" />
       </div>
     </div>
   );

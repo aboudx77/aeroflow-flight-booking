@@ -11,7 +11,7 @@ interface CabinSectionProps {
   subtitle: string;
   rows: number[];
   seats: SeatWithState[];
-  selectedSeatId: string | null;
+  selectedSeatIds: Set<string>;
   isHolding: boolean;
   onSeatSelect: (seat: SeatWithState) => void;
   exitRows?: number[];
@@ -24,7 +24,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
   subtitle,
   rows,
   seats,
-  selectedSeatId,
+  selectedSeatIds,
   isHolding,
   onSeatSelect,
   exitRows = [15],
@@ -32,13 +32,11 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
 }) => {
   const isBusiness = cabinClass === 'BUSINESS';
 
-  // Map seat by "row-letter"
   const seatMap = new Map<string, SeatWithState>();
   for (const s of seats) {
     seatMap.set(`${s.row}-${s.letter}`, s);
   }
 
-  // Column letters
   const businessColumns = {
     left: ['A'],
     center: ['E', 'F'],
@@ -54,88 +52,65 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
   const columns = isBusiness ? businessColumns : economyColumns;
 
   return (
-    <div className="relative py-4">
+    <div className="relative py-3">
       {/* Cabin Section Header */}
-      <div className="flex items-center justify-between px-4 sm:px-6 py-3 mb-4 rounded-[10px] bg-[#1c1815] border border-[rgba(236,230,220,0.08)] shadow-[rgba(0,0,0,0.4)_0_1px_0_inset,rgba(0,0,0,0.5)_0_8px_24px_-12px]">
+      <div className="flex items-center justify-between px-4 py-3 mb-4 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10">
         <div>
-          <h4 className="font-display-italic text-xl text-[#ece6dc] tracking-wide">
-            {title}
-          </h4>
-          <p className="text-[11px] text-[#8a8278]">{subtitle}</p>
+          <h3 className="text-base font-bold text-[#0F1A2E]">{title}</h3>
+          <p className="text-xs text-[#4B5565]">{subtitle}</p>
         </div>
 
-        <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#262220] text-[#ece6dc] border border-[rgba(236,230,220,0.08)]">
-          {isBusiness ? '1-2-1 Suites' : '3-3-3 Main Cabin'}
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-md bg-white text-[#0F1A2E] border border-[#0F1A2E]/12">
+          {isBusiness ? '1-2-1 Suites' : '3-3-3 Economy'}
         </span>
       </div>
 
       {/* Column Letter Labels */}
-      <div className="flex items-center justify-center gap-1 sm:gap-2 mb-2 px-6 text-[10px] font-mono font-medium text-[#8a8278]">
-        {/* Left window indicator */}
-        <span className="w-5 text-center text-[8px] uppercase tracking-wider text-[#8a8278]">
-          WIN
-        </span>
+      <div className="flex items-center justify-center gap-1 sm:gap-2 mb-2 px-2 text-[10px] font-mono font-semibold text-[#4B5565]">
+        <span className="w-4 text-center text-[9px] uppercase">W</span>
 
-        {/* Left block letters */}
         <div className="flex items-center gap-1 sm:gap-1.5">
           {columns.left.map((letter) => (
             <div
               key={`hdr-${letter}`}
-              className={`${
-                isBusiness ? 'w-12 sm:w-14' : 'w-9 sm:w-10'
-              } text-center`}
+              className={`${isBusiness ? 'w-12 sm:w-14' : 'w-10'} text-center`}
             >
               {letter}
             </div>
           ))}
         </div>
 
-        {/* Aisle 1 */}
-        <div className="w-7 sm:w-9 text-center text-[8px] uppercase tracking-wider text-[#8a8278]">
-          AISLE
-        </div>
+        <div className="w-6 sm:w-8 text-center text-[9px] uppercase">Aisle</div>
 
-        {/* Center block letters */}
         <div className="flex items-center gap-1 sm:gap-1.5">
           {columns.center.map((letter) => (
             <div
               key={`hdr-${letter}`}
-              className={`${
-                isBusiness ? 'w-12 sm:w-14' : 'w-9 sm:w-10'
-              } text-center`}
+              className={`${isBusiness ? 'w-12 sm:w-14' : 'w-10'} text-center`}
             >
               {letter}
             </div>
           ))}
         </div>
 
-        {/* Aisle 2 */}
-        <div className="w-7 sm:w-9 text-center text-[8px] uppercase tracking-wider text-[#8a8278]">
-          AISLE
-        </div>
+        <div className="w-6 sm:w-8 text-center text-[9px] uppercase">Aisle</div>
 
-        {/* Right block letters */}
         <div className="flex items-center gap-1 sm:gap-1.5">
           {columns.right.map((letter) => (
             <div
               key={`hdr-${letter}`}
-              className={`${
-                isBusiness ? 'w-12 sm:w-14' : 'w-9 sm:w-10'
-              } text-center`}
+              className={`${isBusiness ? 'w-12 sm:w-14' : 'w-10'} text-center`}
             >
               {letter}
             </div>
           ))}
         </div>
 
-        {/* Right window indicator */}
-        <span className="w-5 text-center text-[8px] uppercase tracking-wider text-[#8a8278]">
-          WIN
-        </span>
+        <span className="w-4 text-center text-[9px] uppercase">W</span>
       </div>
 
       {/* Rows */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {rows.map((rowNum) => {
           const isExit = exitRows.includes(rowNum);
           const isWing =
@@ -143,35 +118,32 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
 
           return (
             <div key={`row-${rowNum}`} className="relative">
-              {/* Exit Row Header */}
               {isExit && (
-                <div className="flex items-center justify-between my-2 px-3 py-1 rounded-[6px] bg-[#1c1815] border border-[#d97a2c]/30 text-[#d97a2c] text-[10px]">
-                  <div className="flex items-center gap-1.5 font-mono uppercase tracking-wider">
-                    <DoorOpen className="w-3.5 h-3.5 text-[#d97a2c]" />
-                    Emergency Exit Row {rowNum} — Extra Legroom
+                <div className="flex items-center justify-between my-2 px-3 py-1.5 rounded-lg bg-[#E84D22]/10 border border-[#E84D22]/25 text-[#0F1A2E] text-[11px]">
+                  <div className="flex items-center gap-1.5 font-mono font-semibold uppercase tracking-wider">
+                    <DoorOpen className="w-3.5 h-3.5 text-[#E84D22]" />
+                    Exit Row {rowNum} — Extra Legroom
                   </div>
-                  <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-[rgba(217,122,44,0.14)] text-[#d97a2c]">
+                  <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-[#E84D22]">
                     +15 cm
                   </span>
                 </div>
               )}
 
-              {/* Row Grid */}
               <div
-                className={`relative flex items-center justify-center gap-1 sm:gap-2 py-1 px-2 rounded-[6px] transition-colors ${
+                className={`relative flex items-center justify-center gap-1 sm:gap-2 py-1 px-2 rounded-lg transition-colors ${
                   isExit
-                    ? 'bg-[#1c1815]/60'
+                    ? 'bg-[#E84D22]/[0.04]'
                     : isWing
-                    ? 'bg-[#1c1815]/30'
-                    : 'hover:bg-[#1c1815]/40'
+                    ? 'bg-[#F4F3EF]/80'
+                    : 'hover:bg-[#F4F3EF]/60'
                 }`}
               >
-                {/* Left Fuselage Oval Passenger Window */}
                 <div
-                  className="w-5 flex items-center justify-center"
-                  title={`Row ${rowNum} Window (Port)`}
+                  className="w-4 flex items-center justify-center"
+                  title={`Row ${rowNum} Port Window`}
                 >
-                  <div className="w-2 h-4 rounded-full border border-[rgba(236,230,220,0.14)] bg-[#1c1815] shadow-inner" />
+                  <div className="w-1.5 h-3.5 rounded-full border border-[#0F1A2E]/20 bg-[#F4F3EF]" />
                 </div>
 
                 {/* Left Block */}
@@ -182,7 +154,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                       return (
                         <div
                           key={`empty-${rowNum}-${letter}`}
-                          className={isBusiness ? 'w-12 sm:w-14' : 'w-9 sm:w-10'}
+                          className={isBusiness ? 'w-12 sm:w-14' : 'w-10'}
                         />
                       );
                     }
@@ -190,7 +162,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                       <SeatComponent
                         key={seat.id}
                         seat={seat}
-                        isSelectedByMe={selectedSeatId === seat.id}
+                        isSelectedByMe={selectedSeatIds.has(seat.id)}
                         isHolding={isHolding}
                         onSelect={onSeatSelect}
                       />
@@ -198,9 +170,9 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                   })}
                 </div>
 
-                {/* Left Aisle with Row Number Badge */}
-                <div className="w-7 sm:w-9 flex items-center justify-center">
-                  <span className="font-mono text-[10px] text-[#8a8278] px-1 py-0.5 rounded-[3px] bg-[#1c1815] border border-[rgba(236,230,220,0.06)]">
+                {/* Left Aisle */}
+                <div className="w-6 sm:w-8 flex items-center justify-center">
+                  <span className="font-mono tabular-nums text-[10px] font-medium text-[#4B5565]">
                     {rowNum}
                   </span>
                 </div>
@@ -213,7 +185,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                       return (
                         <div
                           key={`empty-${rowNum}-${letter}`}
-                          className={isBusiness ? 'w-12 sm:w-14' : 'w-9 sm:w-10'}
+                          className={isBusiness ? 'w-12 sm:w-14' : 'w-10'}
                         />
                       );
                     }
@@ -221,7 +193,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                       <SeatComponent
                         key={seat.id}
                         seat={seat}
-                        isSelectedByMe={selectedSeatId === seat.id}
+                        isSelectedByMe={selectedSeatIds.has(seat.id)}
                         isHolding={isHolding}
                         onSelect={onSeatSelect}
                       />
@@ -229,9 +201,9 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                   })}
                 </div>
 
-                {/* Right Aisle with Row Number Badge */}
-                <div className="w-7 sm:w-9 flex items-center justify-center">
-                  <span className="font-mono text-[10px] text-[#8a8278] px-1 py-0.5 rounded-[3px] bg-[#1c1815] border border-[rgba(236,230,220,0.06)]">
+                {/* Right Aisle */}
+                <div className="w-6 sm:w-8 flex items-center justify-center">
+                  <span className="font-mono tabular-nums text-[10px] font-medium text-[#4B5565]">
                     {rowNum}
                   </span>
                 </div>
@@ -244,7 +216,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                       return (
                         <div
                           key={`empty-${rowNum}-${letter}`}
-                          className={isBusiness ? 'w-12 sm:w-14' : 'w-9 sm:w-10'}
+                          className={isBusiness ? 'w-12 sm:w-14' : 'w-10'}
                         />
                       );
                     }
@@ -252,7 +224,7 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                       <SeatComponent
                         key={seat.id}
                         seat={seat}
-                        isSelectedByMe={selectedSeatId === seat.id}
+                        isSelectedByMe={selectedSeatIds.has(seat.id)}
                         isHolding={isHolding}
                         onSelect={onSeatSelect}
                       />
@@ -260,12 +232,11 @@ export const CabinSection: React.FC<CabinSectionProps> = ({
                   })}
                 </div>
 
-                {/* Right Fuselage Oval Passenger Window */}
                 <div
-                  className="w-5 flex items-center justify-center"
-                  title={`Row ${rowNum} Window (Starboard)`}
+                  className="w-4 flex items-center justify-center"
+                  title={`Row ${rowNum} Starboard Window`}
                 >
-                  <div className="w-2 h-4 rounded-full border border-[rgba(236,230,220,0.14)] bg-[#1c1815] shadow-inner" />
+                  <div className="w-1.5 h-3.5 rounded-full border border-[#0F1A2E]/20 bg-[#F4F3EF]" />
                 </div>
               </div>
             </div>

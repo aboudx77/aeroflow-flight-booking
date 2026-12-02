@@ -1,140 +1,181 @@
 @import "tailwindcss";
 
 :root {
-  --background: #15110e;
-  --foreground: #ece6dc;
+  /* Aviation Editorial 60 / 30 / 10 Palette */
+  --ae-bg: #F4F3EF;
+  --ae-surface: #FFFFFF;
+  --ae-surface-muted: #EAE8E2;
+  --ae-navy: #0F1A2E;
+  --ae-navy-hover: #1A2945;
+  --ae-ink-muted: #4B5565;
+  --ae-accent: #E84D22;
+  --ae-accent-hover: #D23F16;
+  --ae-accent-soft: rgba(232, 77, 34, 0.10);
 
-  /* Vinyl Noir Tokens */
-  --vn-stage: #15110e;
-  --vn-lift: #1c1815;
-  --vn-card: #262220;
-  --vn-bone: #ece6dc;
-  --vn-bone-50: #8a8278;
-  --vn-amber: #d97a2c;
-  --vn-amber-soft: rgba(217, 122, 44, 0.14);
-  --vn-border-card: rgba(236, 230, 220, 0.08);
-  --vn-border-divider: rgba(236, 230, 220, 0.10);
-  --vn-shadow-card: rgba(0, 0, 0, 0.4) 0 1px 0 inset, rgba(0, 0, 0, 0.5) 0 8px 24px -12px;
-  --vn-shadow-btn: rgba(0, 0, 0, 0.3) 0 1px 2px;
+  --ae-border: rgba(15, 26, 46, 0.12);
+  --ae-border-strong: rgba(15, 26, 46, 0.22);
+  --ae-shadow-card: 0 1px 2px rgba(15, 26, 46, 0.05), 0 8px 24px -16px rgba(15, 26, 46, 0.14);
+  --ae-shadow-float: 0 12px 32px -12px rgba(15, 26, 46, 0.22), 0 2px 6px rgba(15, 26, 46, 0.08);
+  --ae-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --background: var(--ae-bg);
+  --foreground: var(--ae-navy);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-serif: "Instrument Serif", Georgia, serif;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background-color: var(--vn-stage);
-  color: var(--vn-bone);
+  background-color: var(--ae-bg);
+  color: var(--ae-navy);
   font-family: var(--font-sans);
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-/* Vinyl Noir Utility Classes */
-.font-display-italic {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
+::selection {
+  background-color: rgba(232, 77, 34, 0.18);
+  color: var(--ae-navy);
 }
 
-.font-display {
-  font-family: var(--font-serif);
-  font-weight: 400;
+:focus-visible {
+  outline: 2px solid var(--ae-navy);
+  outline-offset: 2px;
 }
 
+/* Typography Utilities */
 .font-mono-nums {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-.vn-card {
-  background-color: var(--vn-lift);
-  border: 1px solid var(--vn-border-card);
-  border-radius: 10px;
-  box-shadow: var(--vn-shadow-card);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.vn-card-secondary {
-  background-color: var(--vn-card);
-  border: 1px solid var(--vn-border-card);
-  border-radius: 10px;
-  box-shadow: var(--vn-shadow-card);
+/* Aviation Editorial Surfaces & Controls */
+.ae-card {
+  background-color: var(--ae-surface);
+  border: 1px solid var(--ae-border);
+  border-radius: 12px;
+  box-shadow: var(--ae-shadow-card);
 }
 
-.vn-btn-primary {
-  background-color: var(--vn-bone);
-  color: var(--vn-stage);
+.ae-btn-primary {
+  background-color: var(--ae-accent);
+  color: #FFFFFF;
   border-radius: 9999px;
-  padding: 11px 22px;
+  padding: 12px 24px;
   font-weight: 600;
-  font-size: 0.8125rem;
-  box-shadow: var(--vn-shadow-btn);
-  transition: all 180ms ease;
+  font-size: 0.875rem;
+  line-height: 1.25;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
-}
-.vn-btn-primary:hover {
-  background-color: rgba(217, 122, 44, 0.92);
-  color: var(--vn-bone);
-  box-shadow: 0 4px 20px -8px rgba(217, 122, 44, 0.4);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    transform 150ms var(--ae-ease-out),
+    box-shadow 150ms ease;
 }
 
-.vn-btn-secondary {
-  background-color: var(--vn-card);
-  color: var(--vn-bone);
-  border: 1px solid var(--vn-border-divider);
-  border-radius: 9999px;
-  padding: 11px 22px;
-  font-weight: 500;
-  font-size: 0.8125rem;
-  transition: all 180ms ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.vn-btn-secondary:hover {
-  background-color: var(--vn-lift);
-  border-color: rgba(236, 230, 220, 0.18);
+.ae-btn-primary:hover:not(:disabled) {
+  background-color: var(--ae-accent-hover);
+  box-shadow: 0 6px 18px -8px rgba(232, 77, 34, 0.55);
 }
 
-.vn-btn-outline {
-  background-color: transparent;
-  color: var(--vn-bone);
-  border: 1px solid rgba(236, 230, 220, 0.18);
-  border-radius: 9999px;
-  padding: 11px 22px;
-  font-weight: 500;
-  font-size: 0.8125rem;
-  transition: all 180ms ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.vn-btn-outline:hover {
-  background-color: rgba(236, 230, 220, 0.06);
+.ae-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
-.vn-btn-ghost {
-  background-color: transparent;
-  color: var(--vn-bone-50);
+.ae-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ae-btn-secondary {
+  background-color: var(--ae-surface);
+  color: var(--ae-navy);
+  border: 1px solid var(--ae-border-strong);
   border-radius: 9999px;
-  padding: 11px 16px;
+  padding: 10px 20px;
   font-weight: 500;
-  font-size: 0.8125rem;
-  transition: all 180ms ease;
+  font-size: 0.875rem;
+  line-height: 1.25;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms var(--ae-ease-out);
 }
-.vn-btn-ghost:hover {
-  color: var(--vn-bone);
-  background-color: rgba(236, 230, 220, 0.04);
+
+.ae-btn-secondary:hover:not(:disabled) {
+  background-color: var(--ae-surface-muted);
+  border-color: var(--ae-navy);
+}
+
+.ae-btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Purposeful Micro-interactions */
+@keyframes aeFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ae-animate-in {
+  animation: aeFadeUp 220ms var(--ae-ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background-color: #FFFFFF !important;
+    color: #0F1A2E !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header,
+  .ae-no-print {
+    display: none !important;
+  }
+
+  .ae-boarding-pass {
+    box-shadow: none !important;
+    border: 1px solid rgba(15, 26, 46, 0.25) !important;
+    break-inside: avoid;
+  }
 }

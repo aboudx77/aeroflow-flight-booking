@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     if (metadata.passengers) {
       try {
         passengerList = JSON.parse(metadata.passengers);
-      } catch (e) {
+      } catch {
         console.warn('⚠️ [Stripe Webhook] Failed to parse passengers JSON from metadata, falling back to flat fields.');
       }
     }

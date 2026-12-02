@@ -1,6 +1,6 @@
 import { cosineDistance, sql } from 'drizzle-orm';
 import { db } from './index';
-import { destinationGuides, type DestinationGuide } from './schema';
+import { destinationGuides } from './schema';
 
 /**
  * Searches destination guides using pgvector cosine distance.
@@ -20,7 +20,7 @@ export async function searchDestinationGuides(
     queryEmbedding
   )})`;
 
-  let query = db
+  const query = db
     .select({
       id: destinationGuides.id,
       city: destinationGuides.city,

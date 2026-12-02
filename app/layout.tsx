@@ -1,111 +1,148 @@
-import { ClerkProvider, Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { ClerkProvider, Show, SignInButton, UserButton } from "@clerk/nextjs";
 import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import Link from "next/link";
-import { Search, Bell, Mail, Radio } from "lucide-react";
+import { Plane } from "lucide-react";
+import { isClerkConfigured } from "@/lib/runtime-mode";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "AeroFlow | Carrier Engine & Flight Booking",
-  description: "Direct-carrier flight engine with AI semantic destination advisor, two-phase Redis seat locking, and dynamic luggage selection.",
-};
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
-const clerkPublishableKey =
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||
-  "pk_test_b25lLWd1bGwtMjkwMS5jbGVyay5hY2NvdW50cy5kZXYk";
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+function resolveMetadataBase(): URL {
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    return new URL(process.env.NEXT_PUBLIC_APP_URL);
+  }
+  if (process.env.VERCEL_URL) {
+    return new URL(`https://${process.env.VERCEL_URL}`);
+  }
+  return new URL("http://localhost:3000");
+}
+
+export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
+  title: "AeroFlow | Direct-Carrier Flight Booking",
+  description:
+    "Direct-carrier flight engine with AI semantic destination advisor, atomic Redis seat locking, and transparent baggage pricing.",
+  openGraph: {
+    title: "AeroFlow | Direct-Carrier Flight Booking",
+    description:
+      "Direct-carrier flight engine with AI semantic destination advisor, atomic Redis seat locking, and transparent baggage pricing.",
+    type: "website",
+    siteName: "AeroFlow",
+    images: [
+      {
+        url: "/hero-aeroflow.jpg",
+        width: 1440,
+        height: 804,
+        alt: "AeroFlow widebody aircraft above clouds at daybreak",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AeroFlow | Direct-Carrier Flight Booking",
+    description:
+      "Reserve exact cabin seats with real-time 10-minute Redis locking and transparent checked baggage rates.",
+    images: ["/hero-aeroflow.jpg"],
+  },
+};
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <html lang="en" className="h-full antialiased">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital,wght@0,400;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="min-h-full flex flex-col bg-[#15110e] text-[#ece6dc] selection:bg-[#d97a2c]/30">
-        <ClerkProvider publishableKey={clerkPublishableKey}>
-          {/* Header matching user screenshot */}
-          <header className="flex h-16 items-center justify-between border-b border-[rgba(236,230,220,0.08)] bg-[#15110e]/95 px-4 sm:px-6 backdrop-blur-md sticky top-0 z-50 gap-4">
-            {/* Left: AeroFlow Carrier Engine Logo */}
-            <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-              <div className="w-8 h-8 rounded-full bg-[#ece6dc] text-[#15110e] flex items-center justify-center font-mono font-black text-xs shadow-sm">
-                AF
-              </div>
-              <div className="flex flex-col">
-                <span className="font-display text-lg tracking-wide text-[#ece6dc] leading-tight">
-                  AeroFlow
-                </span>
-                <span className="font-mono text-[8px] uppercase tracking-widest text-[#8a8278] -mt-0.5">
-                  CARRIER ENGINE
-                </span>
-              </div>
+  const clerkEnabled = isClerkConfigured();
+  const clerkPublishableKey = clerkEnabled
+    ? process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+    : undefined;
+
+  const shell = (
+    <div className="min-h-screen flex flex-col bg-[#F4F3EF] text-[#0F1A2E]">
+      <header className="sticky top-0 z-50 h-16 border-b border-[#0F1A2E]/10 bg-[#F4F3EF]/95 backdrop-blur-md print:hidden">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          {/* Brand */}
+          <Link
+            href="/"
+            className="flex items-center gap-3 shrink-0 group focus-visible:outline-2 focus-visible:outline-[#0F1A2E] rounded-lg py-1 min-h-[40px]"
+          >
+            <div className="relative w-9 h-9 rounded-lg bg-[#0F1A2E] text-white flex items-center justify-center shadow-xs transition-transform duration-150 group-hover:scale-[1.03]">
+              <Plane className="w-4 h-4 -rotate-45" />
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full bg-[#E84D22] absolute -top-0.5 -right-0.5 ring-2 ring-[#F4F3EF]"
+              />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-base font-bold tracking-tight text-[#0F1A2E] leading-none">
+                AeroFlow
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#4B5565] mt-1 leading-none">
+                Direct Carrier
+              </span>
+            </div>
+          </Link>
+
+          {/* Navigation & Auth */}
+          <nav
+            aria-label="Primary navigation"
+            className="flex items-center gap-3 sm:gap-5 shrink-0"
+          >
+            <Link
+              href="/#flights-results-section"
+              className="inline-flex items-center min-h-[40px] text-sm font-medium text-[#0F1A2E]/80 hover:text-[#0F1A2E] px-3 py-1.5 rounded-lg hover:bg-[#0F1A2E]/5 transition-colors"
+            >
+              Flights
             </Link>
 
-            {/* Center: Global Search Input matching screenshot */}
-            <div className="hidden md:flex flex-1 max-w-md items-center">
-              <div className="relative w-full">
-                <Search className="w-3.5 h-3.5 text-[#8a8278] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search flight number, destination, or airport code..."
-                  className="w-full rounded-full bg-[#1c1815] border border-[rgba(236,230,220,0.08)] pl-9 pr-4 py-1.5 text-xs text-[#ece6dc] placeholder-[#8a8278] focus:outline-none focus:border-[#d97a2c] font-sans transition-colors"
-                />
-              </div>
-            </div>
+            {clerkPublishableKey && (
+              <>
+                <Show when="signed-out">
+                  <SignInButton mode="modal">
+                    <button
+                      type="button"
+                      className="ae-btn-secondary min-h-[40px] py-2 px-4 text-xs font-semibold"
+                    >
+                      Sign in
+                    </button>
+                  </SignInButton>
+                </Show>
+                <Show when="signed-in">
+                  <UserButton />
+                </Show>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
 
-            {/* Right: Notifications, Messages & Member Profile Pill */}
-            <div className="flex items-center gap-3 shrink-0">
-              <button
-                type="button"
-                className="w-8 h-8 rounded-full bg-[#1c1815] border border-[rgba(236,230,220,0.08)] flex items-center justify-center text-[#8a8278] hover:text-[#ece6dc] transition-colors relative"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[#d97a2c] absolute top-1.5 right-1.5" />
-              </button>
+      <div className="flex-1">{children}</div>
+    </div>
+  );
 
-              <button
-                type="button"
-                className="w-8 h-8 rounded-full bg-[#1c1815] border border-[rgba(236,230,220,0.08)] flex items-center justify-center text-[#8a8278] hover:text-[#ece6dc] transition-colors"
-              >
-                <Mail className="w-3.5 h-3.5" />
-              </button>
-
-              {/* Profile Badge matching screenshot */}
-              <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#1c1815] border border-[rgba(236,230,220,0.10)]">
-                <div className="w-6 h-6 rounded-full bg-[#d97a2c] text-[#15110e] flex items-center justify-center font-mono font-bold text-[10px]">
-                  AF
-                </div>
-                <div className="hidden sm:flex flex-col text-left">
-                  <span className="text-[11px] font-semibold text-[#ece6dc] leading-tight">
-                    AeroFlow Member
-                  </span>
-                  <span className="text-[9px] text-[#8a8278] font-mono leading-none">
-                    Carrier Direct
-                  </span>
-                </div>
-              </div>
-
-              <Show when="signed-out">
-                <SignInButton mode="modal">
-                  <button className="vn-btn-ghost text-xs hidden lg:inline-flex">
-                    Sign In
-                  </button>
-                </SignInButton>
-              </Show>
-              <Show when="signed-in">
-                <UserButton />
-              </Show>
-            </div>
-          </header>
-
-          {children}
-        </ClerkProvider>
+  return (
+    <html
+      lang="en"
+      className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full bg-[#F4F3EF] text-[#0F1A2E] selection:bg-[#E84D22]/15">
+        {clerkPublishableKey ? (
+          <ClerkProvider publishableKey={clerkPublishableKey}>
+            {shell}
+          </ClerkProvider>
+        ) : (
+          shell
+        )}
       </body>
     </html>
   );

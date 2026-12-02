@@ -4,7 +4,7 @@ dotenv.config();
 
 import { db } from './index';
 import { airports, aircraftLayouts, flights, seats, bookings, passengers } from './schema';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { holdSeat } from '../lib/seat-lock';
 import { redis } from '../lib/redis';
 

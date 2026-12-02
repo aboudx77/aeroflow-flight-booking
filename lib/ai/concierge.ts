@@ -1,4 +1,4 @@
-import { cosineDistance, sql, eq, inArray, and, lte, gte } from 'drizzle-orm';
+import { cosineDistance, sql, eq, inArray, and, lte } from 'drizzle-orm';
 import { db } from '@/db';
 import { airports, destinationGuides, flights, seats } from '@/db/schema';
 import { generateEmbedding } from './embeddings';
@@ -68,7 +68,7 @@ export async function queryAiConcierge(
   const matchedCityNames = matchedDestinations.map((d) => d.city);
 
   // 4. Query Flights & Seats for the matched cities
-  let recommendedFlights: RecommendedFlight[] = [];
+  const recommendedFlights: RecommendedFlight[] = [];
   let suggestedFilters: SuggestedFilters = {
     destinationCity: matchedCityNames[0] || 'Nice',
     cabinClass: preferredClass || 'ECONOMY',
@@ -84,7 +84,6 @@ export async function queryAiConcierge(
       .where(inArray(airports.city, matchedCityNames));
 
     const destinationAirportIds = destinationAirports.map((a) => a.id);
-    const airportMap = new Map(destinationAirports.map((a) => [a.id, a]));
 
     if (destinationAirportIds.length > 0) {
       // Build conditions for flight search

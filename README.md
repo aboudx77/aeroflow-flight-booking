@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AeroFlow — Direct-Carrier Flight Booking Engine
 
-## Getting Started
+AeroFlow is a full-stack direct-carrier airline booking platform built with **Next.js App Router**, **TypeScript**, **Tailwind CSS v4**, **Drizzle ORM**, **Upstash Redis**, **Stripe**, and **Zod**.
 
-First, run the development server:
+## Instant Start (Interactive Demo Mode)
+
+AeroFlow runs **out of the box with zero external configuration**:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). When database, Redis, Stripe, or Clerk credentials are absent (or `AEROFLOW_DEMO_MODE=true` is set), AeroFlow automatically boots in **Interactive Demo Mode**:
+- Dynamic future flight schedules (`+1` to `+5` days) across international hubs (`DXB`, `IST`, `LHR`, `JFK`, `CDG`, `DOH`, `NCE`, `HND`).
+- In-memory atomic multi-seat reservations with a real 10-minute (`600s`) TTL countdown.
+- Local semantic **AI Route Advisor** (`POST /api/concierge`) matching destinations, budgets, cabin class, and baggage preferences.
+- Server-verified booking confirmations using **HMAC-SHA256** signed `HttpOnly` cookies (serverless-safe on Vercel, immune to URL query tampering).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Automatic Switch to Production Mode
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Provide valid credentials in `.env.local` (or Vercel Environment Variables) using [`.env.example`](.env.example) to activate full production infrastructure automatically:
 
-## Learn More
+| Service | Purpose |
+| :--- | :--- |
+| **Neon PostgreSQL (`pgvector`)** | Flights, aircraft cabin layouts, seats, bookings, passengers, and semantic destination search (`cosineDistance`) |
+| **Upstash Redis** | Atomic `SET ... NX EX 600` two-phase seat locking & Lua ownership-verified release |
+| **Stripe Checkout + Webhooks** | Idempotent payment verification (`processed_events`) & ACID booking transactions |
+| **Clerk** | Optional user authentication (guest session cookies continue seamlessly when unauthenticated) |
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+# Database setup (Production Mode)
+pnpm db:migrate
+pnpm db:seed
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Architecture & Security Highlights
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Server-Side Pricing & Zod Validation:** Client prices and URL query parameters (`total`, `pnr`, `passenger`) are never trusted; totals (`baseFare × seats + extraBaggage`) and itemized taxes are computed strictly on the server.
+- **Atomic Double-Booking Guard:** Production transactions enforce `ne(seats.status, 'BOOKED')` with Redis ownership checks; failed Stripe sessions explicitly reject checkout without creating free bookings.
+- **Aviation Editorial UI (`60/30/10`):** `#F4F3EF` paper canvas, `#0F1A2E` aviation navy structure, `#E84D22` signal-orange primary actions, `Inter` + `JetBrains Mono` (`tabular-nums`), and accessible forms/seat controls across Desktop (`1440px`) and Mobile (`375px`).
 
-## Deploy on Vercel
+## Verification Commands
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+pnpm test:seat-lock
+```

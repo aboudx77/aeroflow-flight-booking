@@ -1,38 +1,40 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Clock, Radio, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Clock, X } from 'lucide-react';
 
 interface HoldCountdownTimerProps {
   initialSeconds: number;
   onExpire: () => void;
   onRelease: () => void;
-  seatNumber: string;
+  seatLabel: string;
 }
 
 export const HoldCountdownTimer: React.FC<HoldCountdownTimerProps> = ({
   initialSeconds,
   onExpire,
   onRelease,
-  seatNumber,
+  seatLabel,
 }) => {
-  const [secondsLeft, setSecondsLeft] = useState<number>(initialSeconds);
+  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
+    Math.max(0, initialSeconds)
+  );
+  const onExpireRef = useRef(onExpire);
+  const expiredCalledRef = useRef(false);
 
   useEffect(() => {
-    setSecondsLeft(initialSeconds);
-  }, [initialSeconds]);
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
 
   useEffect(() => {
-    if (secondsLeft <= 0) {
-      onExpire();
-      return;
-    }
-
     const interval = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           clearInterval(interval);
-          onExpire();
+          if (!expiredCalledRef.current) {
+            expiredCalledRef.current = true;
+            setTimeout(() => onExpireRef.current(), 0);
+          }
           return 0;
         }
         return prev - 1;
@@ -40,75 +42,82 @@ export const HoldCountdownTimer: React.FC<HoldCountdownTimerProps> = ({
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [secondsLeft, onExpire]);
+  }, []);
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
   const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
   const progressPercent = Math.max(0, Math.min(100, (secondsLeft / 600) * 100));
-  const isUrgent = secondsLeft < 120; // less than 2 minutes
+  const isUrgent = secondsLeft < 120;
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[10px] border p-4 transition-all duration-300 ${
-        isUrgent
-          ? 'bg-[#1c1815] border-[#d97a2c] shadow-[0_4px_20px_-8px_rgba(217,122,44,0.4)]'
-          : 'bg-[#1c1815] border-[rgba(236,230,220,0.08)] shadow-[rgba(0,0,0,0.4)_0_1px_0_inset,rgba(0,0,0,0.5)_0_8px_24px_-12px]'
+      role="timer"
+      aria-live="polite"
+      className={`relative overflow-hidden rounded-xl border bg-white p-4 transition-colors duration-200 shadow-[0_2px_10px_-6px_rgba(15,26,46,0.12)] ${
+        isUrgent ? 'border-[#E84D22]' : 'border-[#0F1A2E]/15'
       }`}
-      style={{
-        borderLeft: '3px solid #d97a2c',
-      }}
     >
-      {/* Background Amber Progress Track */}
+      {/* Bottom linear countdown track */}
       <div
-        className="absolute bottom-0 left-0 h-[2px] bg-[#d97a2c] transition-all duration-1000"
+        aria-hidden="true"
+        className={`absolute bottom-0 left-0 h-1 transition-[width] duration-1000 ease-linear ${
+          isUrgent ? 'bg-[#E84D22]' : 'bg-[#0F1A2E]'
+        }`}
         style={{ width: `${progressPercent}%` }}
       />
 
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#262220] border border-[rgba(236,230,220,0.10)] flex items-center justify-center text-[#d97a2c]">
-            {isUrgent ? (
-              <Radio className="w-4 h-4 text-[#d97a2c] animate-pulse" />
-            ) : (
-              <Clock className="w-4 h-4 text-[#d97a2c]" />
-            )}
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              isUrgent
+                ? 'bg-[#E84D22]/12 text-[#E84D22]'
+                : 'bg-[#F4F3EF] text-[#0F1A2E]'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
           </div>
 
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-display-italic text-lg text-[#ece6dc]">
-                Seat {seatNumber} Held
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-bold text-[#0F1A2E] truncate">
+                {seatLabel} held
               </span>
-              <span className="font-mono text-[9px] uppercase px-2 py-0.5 rounded-full bg-[rgba(217,122,44,0.14)] text-[#d97a2c] border border-[#d97a2c]/30">
-                10m TTL
+              <span
+                className={`font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md ${
+                  isUrgent
+                    ? 'bg-[#E84D22]/12 text-[#E84D22]'
+                    : 'bg-[#F4F3EF] text-[#4B5565]'
+                }`}
+              >
+                10m Redis lock
               </span>
             </div>
-            <p className="text-xs text-[#8a8278] mt-0.5">
+            <p className="text-xs text-[#4B5565] mt-0.5 truncate">
               {isUrgent
-                ? 'Expiring soon — complete checkout before release'
-                : 'Atomic lock active in Redis'}
+                ? 'Expiring soon — confirm booking before release'
+                : 'Reserved exclusively while you complete details'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <span
-              className={`font-mono text-2xl font-normal tracking-tight ${
-                isUrgent ? 'text-[#d97a2c] font-bold' : 'text-[#ece6dc]'
-              }`}
-            >
-              {formattedTime}
-            </span>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span
+            className={`font-mono tabular-nums text-xl font-bold tracking-tight ${
+              isUrgent ? 'text-[#E84D22]' : 'text-[#0F1A2E]'
+            }`}
+          >
+            {formattedTime}
+          </span>
 
           <button
             type="button"
             onClick={onRelease}
-            title="Release seat hold"
-            className="p-1.5 rounded-full text-[#8a8278] hover:text-[#ece6dc] hover:bg-[#262220] transition-colors"
+            title="Release all held seats"
+            aria-label="Release all held seats"
+            className="w-10 h-10 rounded-lg text-[#4B5565] hover:text-[#0F1A2E] hover:bg-[#F4F3EF] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

@@ -12,39 +12,62 @@ import {
   getSeatLockHolder,
   getSeatLockRemainingTtl,
 } from '@/lib/seat-lock';
+import {
+  isClerkConfigured,
+  isDatabaseConfigured,
+  isDemoMode,
+  isRedisConfigured,
+} from '@/lib/runtime-mode';
+import {
+  generateDemoSeatsForFlight,
+  isDemoFlightId,
+} from '@/lib/demo-data';
+import {
+  getDemoFlightCabinData,
+  getDemoSeatLockHolder,
+  getDemoSeatLockRemainingTtl,
+  holdDemoSeat,
+  isDemoSeatBooked,
+  releaseDemoSeat,
+} from '@/lib/demo-store';
+
+const GUEST_COOKIE_NAME = 'aeroflow_passenger_id';
 
 /**
- * Returns a stable user ID:
- * Prefers Clerk authenticated user ID, falls back to a persistent visitor cookie.
+ * Returns a stable per-visitor identifier:
+ * Prefers Clerk authenticated user ID when Clerk is configured,
+ * otherwise uses the per-browser `aeroflow_passenger_id` cookie or generates a unique ID.
  */
-export async function getEffectiveUserId(allowSetCookie: boolean = false): Promise<string> {
-  try {
-    const { userId } = await auth();
-    if (userId) return userId;
-  } catch (e) {
-    // Ignore error if auth context is unavailable
+export async function getEffectiveUserId(
+  allowSetCookie: boolean = false
+): Promise<string> {
+  if (isClerkConfigured()) {
+    try {
+      const { userId } = await auth();
+      if (userId) return userId;
+    } catch {
+      // Fall through to guest cookie when auth context is unavailable
+    }
   }
 
   try {
     const cookieStore = await cookies();
-    let guestId = cookieStore.get('aeroflow_passenger_id')?.value;
+    const guestId = cookieStore.get(GUEST_COOKIE_NAME)?.value;
     if (guestId) return guestId;
 
+    const generatedId = `passenger_${crypto.randomUUID()}`;
     if (allowSetCookie) {
-      guestId = `passenger_${crypto.randomUUID().slice(0, 12)}`;
-      cookieStore.set('aeroflow_passenger_id', guestId, {
-        maxAge: 60 * 60 * 24 * 7, // 7 days
+      cookieStore.set(GUEST_COOKIE_NAME, generatedId, {
+        maxAge: 60 * 60 * 24 * 7,
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
       });
-      return guestId;
     }
-  } catch (e) {
-    // Ignore error
+    return generatedId;
+  } catch {
+    return `passenger_${crypto.randomUUID()}`;
   }
-
-  return 'passenger_guest_session';
 }
 
 export type SeatMapStatus = 'AVAILABLE' | 'HELD_BY_ME' | 'HELD' | 'BOOKED';
@@ -89,13 +112,35 @@ export interface FlightCabinData {
   myHeldSeat: SeatWithState | null;
 }
 
+function shouldUseDemoSeatEngine(flightId?: string): boolean {
+  if (flightId && isDemoFlightId(flightId)) return true;
+  return isDemoMode() || !isDatabaseConfigured() || !isRedisConfigured();
+}
+
+function parseSeatRowAndLetter(seatNumber: string): {
+  row: number;
+  letter: string;
+} {
+  const match = seatNumber.match(/^(\d+)([A-Z])$/);
+  return {
+    row: match ? parseInt(match[1], 10) : 1,
+    letter: match ? match[2] : 'A',
+  };
+}
+
 /**
- * Fetches all cabin data, combining PostgreSQL seat records with real-time Redis locks.
+ * Fetches all cabin data, combining database/demo seat records with active locks.
  */
-export async function getFlightCabinDataAction(flightId?: string): Promise<FlightCabinData | null> {
+export async function getFlightCabinDataAction(
+  flightId?: string
+): Promise<FlightCabinData | null> {
   const currentUserId = await getEffectiveUserId();
 
-  // Find flight
+  if (shouldUseDemoSeatEngine(flightId)) {
+    const targetDemoId = flightId || 'demo-af-201';
+    return getDemoFlightCabinData(targetDemoId, currentUserId);
+  }
+
   let targetFlightId = flightId;
   if (!targetFlightId) {
     const [firstFlight] = await db.select().from(flights).limit(1);
@@ -111,7 +156,6 @@ export async function getFlightCabinDataAction(flightId?: string): Promise<Fligh
 
   if (!flightRecord) return null;
 
-  // Fetch Origin & Destination
   const allAirports = await db.select().from(airports);
   const airportMap = new Map(allAirports.map((a) => [a.id, a]));
   const origin = airportMap.get(flightRecord.originId) || {
@@ -127,11 +171,20 @@ export async function getFlightCabinDataAction(flightId?: string): Promise<Fligh
     country: 'France',
   };
 
-  // Fetch Aircraft Layout
   let layoutConfig = {
     cabins: [
-      { cabinClass: 'BUSINESS' as const, rows: 4, layout: '1-2-1', seatLetters: ['A', 'E', 'F', 'K'] },
-      { cabinClass: 'ECONOMY' as const, rows: 9, layout: '3-3-3', seatLetters: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'K'] },
+      {
+        cabinClass: 'BUSINESS' as const,
+        rows: 4,
+        layout: '1-2-1',
+        seatLetters: ['A', 'E', 'F', 'K'],
+      },
+      {
+        cabinClass: 'ECONOMY' as const,
+        rows: 9,
+        layout: '3-3-3',
+        seatLetters: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'K'],
+      },
     ],
     exitRows: [15],
     wings: { startRow: 12, endRow: 16 },
@@ -157,35 +210,28 @@ export async function getFlightCabinDataAction(flightId?: string): Promise<Fligh
     }
   }
 
-  // Fetch all seats for this flight from PostgreSQL
   const dbSeats = await db
     .select()
     .from(seats)
     .where(eq(seats.flightId, targetFlightId));
 
-  // Query Redis for all active seat locks on this flight
   const lockedSeatIds = await getLockedSeatsForFlight(targetFlightId);
-
   let myHeldSeat: SeatWithState | null = null;
 
-  // Process seats and map to visual states
   const processedSeats: SeatWithState[] = await Promise.all(
     dbSeats.map(async (s) => {
-      // Parse row and letter from seatNumber (e.g. '12A' -> row 12, letter 'A')
-      const match = s.seatNumber.match(/^(\d+)([A-Z])$/);
-      const row = match ? parseInt(match[1], 10) : 1;
-      const letter = match ? match[2] : 'A';
+      const { row, letter } = parseSeatRowAndLetter(s.seatNumber);
 
       let visualStatus: SeatMapStatus = 'AVAILABLE';
-      let remainingTtl: number | undefined = undefined;
+      let remainingTtl: number | undefined;
 
       if (s.status === 'BOOKED') {
         visualStatus = 'BOOKED';
       } else if (lockedSeatIds.includes(s.id)) {
-        const holder = await getSeatLockHolder(targetFlightId!, s.id);
+        const holder = await getSeatLockHolder(targetFlightId, s.id);
         if (holder === currentUserId) {
           visualStatus = 'HELD_BY_ME';
-          const ttl = await getSeatLockRemainingTtl(targetFlightId!, s.id);
+          const ttl = await getSeatLockRemainingTtl(targetFlightId, s.id);
           remainingTtl = ttl > 0 ? ttl : 600;
         } else {
           visualStatus = 'HELD';
@@ -205,13 +251,38 @@ export async function getFlightCabinDataAction(flightId?: string): Promise<Fligh
         letter,
       };
 
-      if (visualStatus === 'HELD_BY_ME') {
+      if (visualStatus === 'HELD_BY_ME' && !myHeldSeat) {
         myHeldSeat = seatObj;
       }
 
       return seatObj;
     })
   );
+
+  // Build cabin layout dynamically from layoutConfig and actual seats
+  let nextStartRow = 1;
+  const resolvedCabins = layoutConfig.cabins.map((cabin) => {
+    const cabinSeats = processedSeats.filter(
+      (s) => s.class === cabin.cabinClass
+    );
+    const seatRows = cabinSeats.map((s) => s.row);
+    const startRow =
+      seatRows.length > 0 ? Math.min(...seatRows) : nextStartRow;
+    const endRow =
+      seatRows.length > 0
+        ? Math.max(...seatRows)
+        : startRow + cabin.rows - 1;
+    nextStartRow = endRow + 1;
+
+    return {
+      cabinClass: cabin.cabinClass,
+      rows: cabin.rows,
+      startRow,
+      endRow,
+      layout: cabin.layout,
+      seatLetters: cabin.seatLetters,
+    };
+  });
 
   return {
     flight: {
@@ -235,26 +306,9 @@ export async function getFlightCabinDataAction(flightId?: string): Promise<Fligh
       aircraftModel,
       totalSeats: processedSeats.length,
     },
-    cabins: [
-      {
-        cabinClass: 'BUSINESS',
-        rows: 4,
-        startRow: 1,
-        endRow: 4,
-        layout: '1-2-1',
-        seatLetters: ['A', 'E', 'F', 'K'],
-      },
-      {
-        cabinClass: 'ECONOMY',
-        rows: 9,
-        startRow: 10,
-        endRow: 18,
-        layout: '3-3-3',
-        seatLetters: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'K'],
-      },
-    ],
-    exitRows: [15],
-    wingRows: { startRow: 12, endRow: 16 },
+    cabins: resolvedCabins,
+    exitRows: layoutConfig.exitRows,
+    wingRows: layoutConfig.wings,
     seats: processedSeats,
     currentUserId,
     myHeldSeat,
@@ -263,7 +317,8 @@ export async function getFlightCabinDataAction(flightId?: string): Promise<Fligh
 
 /**
  * Server Action: holdSeatAction
- * Locks a seat for 10 minutes (600s) in Redis using NX flag.
+ * Locks a seat for 10 minutes (600s). Supports holding multiple seats per session
+ * (when `previousSeatId` is omitted) or swapping a single seat (when `previousSeatId` is provided).
  */
 export async function holdSeatAction({
   flightId,
@@ -283,7 +338,70 @@ export async function holdSeatAction({
 }> {
   const userId = await getEffectiveUserId(true);
 
-  // 1. Release previous seat if switching
+  if (shouldUseDemoSeatEngine(flightId)) {
+    if (previousSeatId && previousSeatId !== seatId) {
+      releaseDemoSeat(flightId, previousSeatId, userId);
+    }
+
+    const templates = generateDemoSeatsForFlight(flightId);
+    const targetSeat = templates.find((s) => s.id === seatId);
+
+    if (!targetSeat) {
+      return {
+        success: false,
+        error: 'NOT_FOUND',
+        message: 'Selected seat does not exist on this flight.',
+      };
+    }
+
+    if (isDemoSeatBooked(flightId, seatId)) {
+      return {
+        success: false,
+        error: 'SEAT_TAKEN',
+        message: `Seat ${targetSeat.seatNumber} is already booked. Please choose another seat.`,
+      };
+    }
+
+    if (targetSeat.initiallyHeldByOther) {
+      return {
+        success: false,
+        error: 'SEAT_TAKEN',
+        message: `Seat ${targetSeat.seatNumber} is currently held by another passenger. Please select another seat.`,
+      };
+    }
+
+    const existingHolder = getDemoSeatLockHolder(flightId, seatId);
+    const locked = holdDemoSeat(flightId, seatId, userId, 600);
+
+    if (!locked) {
+      return {
+        success: false,
+        error: 'SEAT_TAKEN',
+        message: `Seat ${targetSeat.seatNumber} is currently held by another passenger. Please select another seat.`,
+      };
+    }
+
+    const ttl = getDemoSeatLockRemainingTtl(flightId, seatId) || 600;
+    return {
+      success: true,
+      isReacquired: existingHolder === userId,
+      ttl,
+      seat: {
+        id: targetSeat.id,
+        flightId: targetSeat.flightId,
+        seatNumber: targetSeat.seatNumber,
+        class: targetSeat.class,
+        baggageAllowanceKg: targetSeat.baggageAllowanceKg,
+        extraBaggagePricePerKg: targetSeat.extraBaggagePricePerKg,
+        visualStatus: 'HELD_BY_ME',
+        remainingTtl: ttl,
+        row: targetSeat.row,
+        letter: targetSeat.letter,
+      },
+    };
+  }
+
+  // Production Path: PostgreSQL + Upstash Redis
   if (previousSeatId && previousSeatId !== seatId) {
     try {
       await releaseSeat(flightId, previousSeatId, userId);
@@ -292,7 +410,6 @@ export async function holdSeatAction({
     }
   }
 
-  // 2. Validate seat exists and is not BOOKED in PostgreSQL
   const [targetSeat] = await db
     .select()
     .from(seats)
@@ -315,15 +432,13 @@ export async function holdSeatAction({
     };
   }
 
-  // 3. Atomically acquire lock in Redis
   const locked = await holdSeat(flightId, seatId, userId);
+  const { row, letter } = parseSeatRowAndLetter(targetSeat.seatNumber);
 
   if (!locked) {
-    // Check if the current user already holds it
     const currentHolder = await getSeatLockHolder(flightId, seatId);
     if (currentHolder === userId) {
       const ttl = await getSeatLockRemainingTtl(flightId, seatId);
-      const match = targetSeat.seatNumber.match(/^(\d+)([A-Z])$/);
       return {
         success: true,
         isReacquired: true,
@@ -337,8 +452,8 @@ export async function holdSeatAction({
           extraBaggagePricePerKg: targetSeat.extraBaggagePricePerKg,
           visualStatus: 'HELD_BY_ME',
           remainingTtl: ttl > 0 ? ttl : 600,
-          row: match ? parseInt(match[1], 10) : 1,
-          letter: match ? match[2] : 'A',
+          row,
+          letter,
         },
       };
     }
@@ -350,7 +465,6 @@ export async function holdSeatAction({
     };
   }
 
-  const match = targetSeat.seatNumber.match(/^(\d+)([A-Z])$/);
   return {
     success: true,
     ttl: 600,
@@ -363,15 +477,15 @@ export async function holdSeatAction({
       extraBaggagePricePerKg: targetSeat.extraBaggagePricePerKg,
       visualStatus: 'HELD_BY_ME',
       remainingTtl: 600,
-      row: match ? parseInt(match[1], 10) : 1,
-      letter: match ? match[2] : 'A',
+      row,
+      letter,
     },
   };
 }
 
 /**
  * Server Action: releaseSeatAction
- * Releases the Redis lock if owned by the current user.
+ * Releases the lock if owned by the current user.
  */
 export async function releaseSeatAction({
   flightId,
@@ -381,6 +495,11 @@ export async function releaseSeatAction({
   seatId: string;
 }): Promise<{ success: boolean }> {
   const userId = await getEffectiveUserId(true);
+
+  if (shouldUseDemoSeatEngine(flightId)) {
+    return { success: releaseDemoSeat(flightId, seatId, userId) };
+  }
+
   const released = await releaseSeat(flightId, seatId, userId);
   return { success: released };
 }
@@ -394,6 +513,16 @@ export async function getSeatLockTtlAction(
   seatId: string
 ): Promise<{ ttl: number; isHeldByMe: boolean }> {
   const userId = await getEffectiveUserId();
+
+  if (shouldUseDemoSeatEngine(flightId)) {
+    const holder = getDemoSeatLockHolder(flightId, seatId);
+    const ttl = getDemoSeatLockRemainingTtl(flightId, seatId);
+    return {
+      ttl,
+      isHeldByMe: holder === userId,
+    };
+  }
+
   const holder = await getSeatLockHolder(flightId, seatId);
   const ttl = await getSeatLockRemainingTtl(flightId, seatId);
 

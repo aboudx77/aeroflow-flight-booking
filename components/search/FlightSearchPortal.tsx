@@ -1,28 +1,22 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { format, parseISO } from 'date-fns';
+import { addDays, format, parseISO, startOfDay } from 'date-fns';
 import {
   Plane,
   Calendar as CalendarIcon,
-  Clock,
   ArrowRight,
   ArrowLeftRight,
-  Sparkles,
   Search,
-  Filter,
-  Luggage,
-  ShieldCheck,
-  Radio,
   Loader2,
-  Heart,
   Star,
   Users,
-  Building2,
   X,
-  Tag,
+  AlertCircle,
+  ArrowUpDown,
+  Compass,
 } from 'lucide-react';
 import {
   Select,
@@ -79,19 +73,94 @@ interface FlightSearchPortalProps {
   airportsList: AirportOption[];
 }
 
+type SortOption = 'price_asc' | 'duration_asc' | 'departure_asc';
+type SpotFilter = 'popular' | 'near' | 'offers';
+
+interface SpotItem {
+  id: string;
+  title: string;
+  location: string;
+  code: string;
+  image: string;
+  badge: string;
+  price: number;
+  rating: number;
+  categories: SpotFilter[];
+}
+
+const TRAVELERS_SPOTS: SpotItem[] = [
+  {
+    id: 'spot-dubai',
+    title: 'Dubai Marina & Burj',
+    location: 'Dubai, DXB',
+    code: 'DXB',
+    image: '/dest-dubai.jpg',
+    badge: '20% OFF',
+    price: 420,
+    rating: 4.9,
+    categories: ['popular', 'near', 'offers'],
+  },
+  {
+    id: 'spot-london',
+    title: 'Westminster & Thames',
+    location: 'London, LHR',
+    code: 'LHR',
+    image: '/dest-london.jpg',
+    badge: '15% OFF',
+    price: 455,
+    rating: 4.9,
+    categories: ['popular'],
+  },
+  {
+    id: 'spot-newyork',
+    title: 'Statue of Liberty',
+    location: 'New York, JFK',
+    code: 'JFK',
+    image: '/dest-newyork.jpg',
+    badge: '25% OFF',
+    price: 890,
+    rating: 4.9,
+    categories: ['popular', 'offers'],
+  },
+  {
+    id: 'spot-istanbul',
+    title: 'Bosphorus & Old City',
+    location: 'Istanbul, IST',
+    code: 'IST',
+    image: '/dest-istanbul.jpg',
+    badge: '30% OFF',
+    price: 380,
+    rating: 4.8,
+    categories: ['popular', 'near', 'offers'],
+  },
+];
+
 export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
   initialFlights,
   airportsList,
 }) => {
-  // Main Search Filters matching screenshot
-  const [activeTab, setActiveTab] = useState<'flight' | 'hotel'>('flight');
+  const today = useMemo(() => startOfDay(new Date()), []);
+  const defaultFutureDate = useMemo(
+    () => format(addDays(today, 3), 'yyyy-MM-dd'),
+    [today]
+  );
+
+  // Search & Filter State
   const [originCode, setOriginCode] = useState<string>('ALL');
   const [destinationCode, setDestinationCode] = useState<string>('ALL');
-  const [departureDate, setDepartureDate] = useState<string>('2026-09-10');
+  const [departureDate, setDepartureDate] = useState<string>(defaultFutureDate);
   const [datePickerOpen, setDatePickerOpen] = useState<boolean>(false);
   const [cabinClass, setCabinClass] = useState<string>('ALL');
   const [passengerCount, setPassengerCount] = useState<number>(1);
-  const [activeSpotFilter, setActiveSpotFilter] = useState<'popular' | 'near' | 'offers'>('popular');
+  const [sortBy, setSortBy] = useState<SortOption>('price_asc');
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [swapRotation, setSwapRotation] = useState<number>(0);
+
+  // Travelers Spot Filter
+  const [activeSpotFilter, setActiveSpotFilter] = useState<SpotFilter>('popular');
+
+  // Subtle transition on filter/sort updates
+  const [isUpdatingResults, startResultsTransition] = useTransition();
 
   // AI Concierge State
   const [aiSearchOpen, setAiSearchOpen] = useState<boolean>(false);
@@ -100,54 +169,46 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
   const [aiResponse, setAiResponse] = useState<ConciergeQueryResponse | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  // Travelers Spot Destinations from Screenshot
-  const travelersSpots = [
-    {
-      id: 'spot-dubai',
-      title: 'Dubai Marina & Burj',
-      location: 'Dubai, DXB',
-      code: 'DXB',
-      image: '/dest-dubai.jpg',
-      badge: '20% OFF',
-      price: 420,
-      rating: 4.9,
-    },
-    {
-      id: 'spot-london',
-      title: 'Westminster & Thames',
-      location: 'London, LHR',
-      code: 'LHR',
-      image: '/dest-london.jpg',
-      badge: '15% OFF',
-      price: 455,
-      rating: 4.9,
-    },
-    {
-      id: 'spot-newyork',
-      title: 'Statue of Liberty',
-      location: 'New York, JFK',
-      code: 'JFK',
-      image: '/dest-newyork.jpg',
-      badge: '25% OFF',
-      price: 890,
-      rating: 4.9,
-    },
-    {
-      id: 'spot-istanbul',
-      title: 'Bosphorus & Old City',
-      location: 'Istanbul, IST',
-      code: 'AYT', // nearest Turkish destination in fleet
-      image: '/dest-istanbul.jpg',
-      badge: '30% OFF',
-      price: 380,
-      rating: 4.8,
-    },
-  ];
+  const handleOriginChange = (nextOrigin: string) => {
+    setRouteError(null);
+    if (nextOrigin !== 'ALL' && nextOrigin === destinationCode) {
+      setRouteError(
+        `Origin and destination cannot both be ${nextOrigin}. Please select two different airports.`
+      );
+      return;
+    }
+    startResultsTransition(() => {
+      setOriginCode(nextOrigin);
+    });
+  };
+
+  const handleDestinationChange = (nextDest: string) => {
+    setRouteError(null);
+    if (nextDest !== 'ALL' && nextDest === originCode) {
+      setRouteError(
+        `Origin and destination cannot both be ${nextDest}. Please select two different airports.`
+      );
+      return;
+    }
+    startResultsTransition(() => {
+      setDestinationCode(nextDest);
+    });
+  };
+
+  const handleSwapAirports = () => {
+    setRouteError(null);
+    setSwapRotation((prev) => prev + 180);
+    startResultsTransition(() => {
+      const prevOrigin = originCode;
+      setOriginCode(destinationCode);
+      setDestinationCode(prevOrigin);
+    });
+  };
 
   // AI Query Execution
   const handleAiSearch = (customPrompt?: string) => {
-    const query = customPrompt || aiPrompt;
-    if (!query.trim()) return;
+    const query = (customPrompt ?? aiPrompt).trim();
+    if (!query) return;
 
     setAiError(null);
     startAiTransition(async () => {
@@ -155,12 +216,18 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
         const res = await fetch('/api/concierge', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: query.trim() }),
+          body: JSON.stringify({ prompt: query }),
         });
 
         if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error || 'Failed to query AI Concierge');
+          let errMsg = 'Unable to query AI Advisor right now. Please try again.';
+          try {
+            const errData = await res.json();
+            if (errData?.error) errMsg = errData.error;
+          } catch {
+            // Keep default safe message
+          }
+          throw new Error(errMsg);
         }
 
         const data: ConciergeQueryResponse = await res.json();
@@ -169,151 +236,242 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
 
         if (data.suggestedFilters?.destinationCity) {
           const matchedAirport = airportsList.find(
-            (a) => a.city.toLowerCase() === data.suggestedFilters.destinationCity.toLowerCase()
+            (a) =>
+              a.city.toLowerCase() ===
+              data.suggestedFilters.destinationCity.toLowerCase()
           );
-          if (matchedAirport) {
+          if (matchedAirport && matchedAirport.code !== originCode) {
             setDestinationCode(matchedAirport.code);
           }
         }
       } catch (err: unknown) {
-        setAiError(err instanceof Error ? err.message : 'AI Query Failed');
+        setAiError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach AI Advisor. Please verify your connection and retry.'
+        );
       }
     });
   };
 
-  // Swap Origin and Destination
-  const handleSwapAirports = () => {
-    const temp = originCode;
-    setOriginCode(destinationCode);
-    setDestinationCode(temp);
+  // Filter & Sort Flights
+  const filteredFlights = useMemo(() => {
+    const matching = initialFlights.filter((flight) => {
+      if (originCode !== 'ALL' && flight.origin.code !== originCode) return false;
+      if (destinationCode !== 'ALL' && flight.destination.code !== destinationCode) {
+        return false;
+      }
+      if (
+        originCode !== 'ALL' &&
+        destinationCode !== 'ALL' &&
+        originCode === destinationCode
+      ) {
+        return false;
+      }
+      if (departureDate) {
+        const flightDate = format(parseISO(flight.departureTime), 'yyyy-MM-dd');
+        if (flightDate !== departureDate) return false;
+      }
+      if (cabinClass === 'BUSINESS' && flight.businessAvailable < passengerCount) {
+        return false;
+      }
+      if (cabinClass === 'ECONOMY' && flight.economyAvailable < passengerCount) {
+        return false;
+      }
+      if (cabinClass === 'ALL' && flight.availableSeats < passengerCount) {
+        return false;
+      }
+      return true;
+    });
+
+    return [...matching].sort((a, b) => {
+      if (sortBy === 'price_asc') {
+        return parseFloat(a.basePrice) - parseFloat(b.basePrice);
+      }
+      if (sortBy === 'duration_asc') {
+        const durA =
+          new Date(a.arrivalTime).getTime() - new Date(a.departureTime).getTime();
+        const durB =
+          new Date(b.arrivalTime).getTime() - new Date(b.departureTime).getTime();
+        return durA - durB;
+      }
+      return (
+        new Date(a.departureTime).getTime() - new Date(b.departureTime).getTime()
+      );
+    });
+  }, [
+    initialFlights,
+    originCode,
+    destinationCode,
+    departureDate,
+    cabinClass,
+    passengerCount,
+    sortBy,
+  ]);
+
+  const visibleSpots = useMemo(
+    () =>
+      TRAVELERS_SPOTS.filter((spot) =>
+        spot.categories.includes(activeSpotFilter)
+      ),
+    [activeSpotFilter]
+  );
+
+  const resetAllFilters = () => {
+    setRouteError(null);
+    startResultsTransition(() => {
+      setOriginCode('ALL');
+      setDestinationCode('ALL');
+      setDepartureDate('');
+      setCabinClass('ALL');
+      setPassengerCount(1);
+    });
   };
 
-  // Filter Flights
-  const filteredFlights = initialFlights.filter((flight) => {
-    if (originCode !== 'ALL' && flight.origin.code !== originCode) return false;
-    if (destinationCode !== 'ALL' && flight.destination.code !== destinationCode) return false;
-    if (cabinClass === 'BUSINESS' && flight.businessAvailable <= 0) return false;
-    if (cabinClass === 'ECONOMY' && flight.economyAvailable <= 0) return false;
-    return true;
-  });
-
   return (
-    <div className="min-h-screen bg-[#15110e] text-[#ece6dc] selection:bg-[#d97a2c]/30">
-      {/* 1. Hero Section (Exact Match to Screenshot) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-4">
-        <div className="relative overflow-hidden rounded-3xl border border-[rgba(236,230,220,0.10)] min-h-[420px] sm:min-h-[460px] flex flex-col justify-between p-6 sm:p-10 shadow-2xl">
-          {/* Background Image: Airplane flying above golden clouds */}
-          <div className="absolute inset-0 z-0">
-            <Image
-              src="/hero-aircraft.jpg"
-              alt="AeroFlow Boeing 787 Fleet soaring in clouds"
-              fill
-              className="object-cover object-center"
-              priority
-            />
-            {/* Dark Cinematic Vignette */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#15110e] via-[#15110e]/60 to-black/40" />
-          </div>
+    <div className="min-h-screen bg-[#F4F3EF] text-[#0F1A2E]">
+      {/* 1. Full-Viewport Aviation Editorial Hero */}
+      <section className="relative min-h-[640px] md:min-h-[85vh] flex flex-col justify-between overflow-hidden bg-[#0F1A2E]">
+        {/* High-res Aircraft Background */}
+        <div className="absolute inset-0 z-0">
+          <Image
+            src="/hero-aeroflow.jpg"
+            alt="AeroFlow widebody aircraft flying above cloud layer at daybreak"
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+          {/* Directional Navy Scrim for High-Contrast Readability */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#0F1A2E]/90 via-[#0F1A2E]/55 to-[#0F1A2E]/20"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#0F1A2E]/85 via-transparent to-[#0F1A2E]/35"
+          />
+        </div>
 
-          {/* Hero Top Content */}
-          <div className="relative z-10 text-center max-w-2xl mx-auto space-y-3 pt-4">
-            {/* Pill Badge matching screenshot */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1c1815]/90 border border-[rgba(236,230,220,0.14)] text-[11px] font-mono uppercase tracking-widest text-[#ece6dc] shadow-md backdrop-blur-md">
-              <Sparkles className="w-3.5 h-3.5 text-[#d97a2c]" />
-              <span>DIRECT-CARRIER BOOKING ENGINE</span>
-            </div>
-
-            {/* Headline matching screenshot */}
-            <h1 className="font-display-italic text-4xl sm:text-6xl text-[#ece6dc] tracking-tight leading-[1.05]">
-              Your Trip Starts Here
+        {/* Hero Copy */}
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-12 sm:pt-20 pb-8">
+          <div className="max-w-2xl space-y-5">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.03em] text-white leading-[1.06] text-balance">
+              Direct carrier booking, engineered for clarity.
             </h1>
-
-            {/* Subtitle matching screenshot */}
-            <p className="text-xs sm:text-sm text-[#ece6dc]/90 max-w-xl mx-auto leading-relaxed">
-              Your all-in-one dashboard for booking, selecting cabin seats, and managing checked luggage with real-time Redis concurrency.
+            <p className="text-base sm:text-lg text-[#D8E0EE] max-w-xl leading-relaxed">
+              Reserve exact cabin seats with real-time 10-minute Redis locking and transparent checked baggage rates.
             </p>
           </div>
+        </div>
 
-          {/* 2. Floating Search Console (Exact match to screenshot) */}
-          <div className="relative z-20 mt-8 rounded-2xl bg-[#1c1815]/95 border border-[rgba(236,230,220,0.12)] p-4 sm:p-5 shadow-[rgba(0,0,0,0.6)_0_1px_0_inset,rgba(0,0,0,0.7)_0_16px_40px_-16px] backdrop-blur-xl space-y-4">
-            {/* Top Tabs: Flight / Hotel Partners */}
-            <div className="flex items-center gap-4 text-xs font-medium border-b border-[rgba(236,230,220,0.08)] pb-3">
+        {/* 2. Floating Search Console */}
+        <div className="relative z-20 max-w-7xl w-full mx-auto px-4 sm:px-6 pb-8 sm:pb-12">
+          <div className="rounded-2xl bg-white border border-[#0F1A2E]/12 p-4 sm:p-6 shadow-[0_20px_50px_-16px_rgba(15,26,46,0.45)] space-y-4">
+            {/* Top Bar: Mode Title & AI Advisor Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0F1A2E]/10 pb-3.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0F1A2E]">
+                <Plane className="w-4 h-4 text-[#E84D22] -rotate-45" />
+                <span>Direct Flight Search</span>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setActiveTab('flight')}
-                className={`flex items-center gap-2 px-4 py-1.5 rounded-full transition-all ${
-                  activeTab === 'flight'
-                    ? 'bg-[#ece6dc] text-[#15110e] font-bold shadow-sm'
-                    : 'text-[#8a8278] hover:text-[#ece6dc]'
+                aria-expanded={aiSearchOpen}
+                onClick={() => setAiSearchOpen((prev) => !prev)}
+                className={`inline-flex items-center justify-center min-h-[40px] gap-2 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                  aiSearchOpen
+                    ? 'bg-[#0F1A2E] text-white border-[#0F1A2E]'
+                    : 'bg-[#F4F3EF] text-[#0F1A2E] border-[#0F1A2E]/15 hover:border-[#0F1A2E]/40'
                 }`}
               >
-                <Plane className="w-3.5 h-3.5 transform -rotate-45" />
-                <span>Flight</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('hotel')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all ${
-                  activeTab === 'hotel'
-                    ? 'bg-[#ece6dc] text-[#15110e] font-bold shadow-sm'
-                    : 'text-[#8a8278] hover:text-[#ece6dc]'
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>Hotel Partners</span>
-              </button>
-
-              {/* AI Concierge quick trigger in tabs */}
-              <button
-                type="button"
-                onClick={() => setAiSearchOpen(!aiSearchOpen)}
-                className="ml-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#262220] border border-[#d97a2c]/40 text-xs font-mono text-[#d97a2c] hover:bg-[#d97a2c]/10 transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Ask AI Advisor</span>
+                <Compass className="w-3.5 h-3.5 text-[#E84D22]" />
+                <span>AI Route Advisor</span>
               </button>
             </div>
 
-            {/* Main Search Inputs Grid (Route, Departure Date, Class, Passengers, Search Button) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-              {/* Module 1: ROUTE (ORIGIN → DEST) */}
-              <div className="md:col-span-4 rounded-xl bg-[#15110e]/90 border border-[rgba(236,230,220,0.08)] p-2.5 space-y-1">
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8a8278]">
-                  <span>ROUTE (ORIGIN → DEST)</span>
+            {/* Inline Route Validation Error */}
+            {routeError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-xl bg-[#E84D22]/10 border border-[#E84D22]/30 px-3.5 py-2.5 text-xs font-medium text-[#0F1A2E]"
+              >
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#E84D22] shrink-0" />
+                  <span>{routeError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRouteError(null)}
+                  aria-label="Dismiss route warning"
+                  className="min-w-[40px] min-h-[40px] p-2 rounded-md hover:bg-[#0F1A2E]/10 flex items-center justify-center"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Main Search Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+              {/* Origin -> Destination */}
+              <div className="md:col-span-4 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565]">
+                    Route (Origin to Destination)
+                  </span>
                   <button
                     type="button"
                     onClick={handleSwapAirports}
-                    title="Swap Origin and Destination"
-                    className="hover:text-[#ece6dc] transition-colors p-0.5 rounded hover:bg-[#262220]"
+                    title="Swap origin and destination"
+                    aria-label="Swap origin and destination airports"
+                    className="min-w-[40px] min-h-[40px] w-10 h-10 -my-2 -mr-1.5 rounded-lg hover:bg-white text-[#0F1A2E] flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <ArrowLeftRight className="w-3 h-3 text-[#d97a2c]" />
+                    <ArrowLeftRight
+                      className="w-3.5 h-3.5 text-[#E84D22]"
+                      style={{
+                        transform: `rotate(${swapRotation}deg)`,
+                        transition: 'transform 220ms cubic-bezier(0.32, 0.72, 0, 1)',
+                      }}
+                    />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  {/* Origin Select */}
-                  <Select value={originCode} onValueChange={setOriginCode}>
-                    <SelectTrigger className="h-7 px-1.5 py-0 text-xs border-none bg-transparent hover:bg-[rgba(236,230,220,0.04)] focus:ring-0 focus:outline-none">
-                      <SelectValue placeholder="From: All" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">From: All</SelectItem>
-                      {airportsList.map((a) => (
-                        <SelectItem key={a.id} value={a.code}>
-                          {a.city} ({a.code})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
 
-                  {/* Destination Select */}
-                  <div className="border-l border-[rgba(236,230,220,0.08)] pl-2">
-                    <Select value={destinationCode} onValueChange={setDestinationCode}>
-                      <SelectTrigger className="h-7 px-1.5 py-0 text-xs border-none bg-transparent hover:bg-[rgba(236,230,220,0.04)] focus:ring-0 focus:outline-none">
+                <div className="grid grid-cols-2 gap-2 items-center">
+                  <div>
+                    <label htmlFor="origin-select" className="sr-only">
+                      Origin airport
+                    </label>
+                    <Select value={originCode} onValueChange={handleOriginChange}>
+                      <SelectTrigger id="origin-select" className="min-h-[40px] h-10 px-2 text-xs sm:text-sm">
+                        <SelectValue placeholder="From: All" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">From: All hubs</SelectItem>
+                        {airportsList.map((a) => (
+                          <SelectItem key={a.id} value={a.code}>
+                            {a.city} ({a.code})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="border-l border-[#0F1A2E]/12 pl-2">
+                    <label htmlFor="destination-select" className="sr-only">
+                      Destination airport
+                    </label>
+                    <Select
+                      value={destinationCode}
+                      onValueChange={handleDestinationChange}
+                    >
+                      <SelectTrigger
+                        id="destination-select"
+                        className="min-h-[40px] h-10 px-2 text-xs sm:text-sm"
+                      >
                         <SelectValue placeholder="To: All" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="ALL">To: All</SelectItem>
+                        <SelectItem value="ALL">To: All hubs</SelectItem>
                         {airportsList.map((a) => (
                           <SelectItem key={a.id} value={a.code}>
                             {a.city} ({a.code})
@@ -325,37 +483,52 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                 </div>
               </div>
 
-              {/* Module 2: DEPARTURE DATE */}
-              <div className="md:col-span-2 rounded-xl bg-[#15110e]/90 border border-[rgba(236,230,220,0.08)] p-2.5 space-y-1">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8a8278] block">
-                  DEPARTURE DATE
-                </span>
+              {/* Departure Date */}
+              <div className="md:col-span-3 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565]">
+                    Departure Date
+                  </span>
+                  {departureDate && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startResultsTransition(() => setDepartureDate(''))
+                      }
+                      className="min-h-[40px] px-2 -my-2 inline-flex items-center justify-center rounded-lg text-[11px] font-medium text-[#4B5565] hover:text-[#0F1A2E] hover:bg-white/60 underline underline-offset-2 cursor-pointer"
+                    >
+                      Any date
+                    </button>
+                  )}
+                </div>
+
                 <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
                   <PopoverTrigger asChild>
                     <button
                       type="button"
-                      className="flex items-center justify-between w-full h-7 px-1.5 py-0 text-xs font-mono text-[#ece6dc] hover:text-[#d97a2c] transition-colors rounded hover:bg-[rgba(236,230,220,0.04)] text-left focus:outline-none cursor-pointer"
+                      aria-label="Choose departure date"
+                      className="flex items-center justify-between w-full min-h-[40px] h-10 px-2 text-sm font-mono tabular-nums font-medium text-[#0F1A2E] rounded-lg hover:bg-[#0F1A2E]/[0.04] transition-colors text-left cursor-pointer"
                     >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <CalendarIcon className="w-3.5 h-3.5 text-[#8a8278] shrink-0" />
+                      <span className="flex items-center gap-2 truncate" suppressHydrationWarning>
+                        <CalendarIcon className="w-4 h-4 text-[#4B5565] shrink-0" />
                         <span>
                           {departureDate
-                            ? format(parseISO(departureDate), 'dd/MM/yyyy')
-                            : 'Select date'}
+                            ? format(parseISO(departureDate), 'dd MMM yyyy')
+                            : 'All upcoming dates'}
                         </span>
-                      </div>
+                      </span>
                     </button>
                   </PopoverTrigger>
-                  <PopoverContent
-                    className="w-auto p-0 border-[rgba(236,230,220,0.12)] bg-[#1c1815] shadow-2xl"
-                    align="start"
-                  >
+                  <PopoverContent align="start" className="p-2">
                     <Calendar
                       mode="single"
                       selected={departureDate ? parseISO(departureDate) : undefined}
+                      disabled={{ before: today }}
                       onSelect={(date) => {
                         if (date) {
-                          setDepartureDate(format(date, 'yyyy-MM-dd'));
+                          startResultsTransition(() => {
+                            setDepartureDate(format(date, 'yyyy-MM-dd'));
+                          });
                           setDatePickerOpen(false);
                         }
                       }}
@@ -365,59 +538,76 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                 </Popover>
               </div>
 
-              {/* Module 3: CABIN CLASS */}
-              <div className="md:col-span-2 rounded-xl bg-[#15110e]/90 border border-[rgba(236,230,220,0.08)] p-2.5 space-y-1">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8a8278] block">
-                  CABIN CLASS
-                </span>
-                <Select value={cabinClass} onValueChange={setCabinClass}>
-                  <SelectTrigger className="h-7 px-1.5 py-0 text-xs border-none bg-transparent hover:bg-[rgba(236,230,220,0.04)] focus:ring-0 focus:outline-none">
-                    <SelectValue placeholder="All Classes" />
+              {/* Cabin Class */}
+              <div className="md:col-span-2 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+                <label
+                  htmlFor="cabin-select"
+                  className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565] mb-1 block"
+                >
+                  Cabin
+                </label>
+                <Select
+                  value={cabinClass}
+                  onValueChange={(val) =>
+                    startResultsTransition(() => setCabinClass(val))
+                  }
+                >
+                  <SelectTrigger id="cabin-select" className="min-h-[40px] h-10 px-2 text-sm">
+                    <SelectValue placeholder="All Cabins" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ALL">All Classes (2-2 & 3-3)</SelectItem>
-                    <SelectItem value="BUSINESS">Business Suites (1-2-1)</SelectItem>
-                    <SelectItem value="ECONOMY">Economy Main (3-3-3)</SelectItem>
+                    <SelectItem value="ALL">All Cabins</SelectItem>
+                    <SelectItem value="BUSINESS">Business Suites</SelectItem>
+                    <SelectItem value="ECONOMY">Main Economy</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Module 4: PASSENGERS */}
-              <div className="md:col-span-2 rounded-xl bg-[#15110e]/90 border border-[rgba(236,230,220,0.08)] p-2.5 space-y-1">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8a8278] block">
-                  PASSENGERS
-                </span>
+              {/* Passengers */}
+              <div className="md:col-span-1 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 p-3 flex flex-col justify-between">
+                <label
+                  htmlFor="passengers-select"
+                  className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5565] mb-1 block"
+                >
+                  Pax
+                </label>
                 <Select
                   value={passengerCount.toString()}
-                  onValueChange={(val) => setPassengerCount(parseInt(val, 10))}
+                  onValueChange={(val) =>
+                    startResultsTransition(() =>
+                      setPassengerCount(parseInt(val, 10))
+                    )
+                  }
                 >
-                  <SelectTrigger className="h-7 px-1.5 py-0 text-xs border-none bg-transparent hover:bg-[rgba(236,230,220,0.04)] focus:ring-0 focus:outline-none">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Users className="w-3.5 h-3.5 text-[#8a8278] shrink-0" />
-                      <SelectValue placeholder="1 Passenger" />
+                  <SelectTrigger id="passengers-select" className="min-h-[40px] h-10 px-1.5 text-sm font-mono tabular-nums">
+                    <div className="flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-[#4B5565] shrink-0" />
+                      <SelectValue />
                     </div>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="1">1 Passenger</SelectItem>
                     <SelectItem value="2">2 Passengers</SelectItem>
                     <SelectItem value="3">3 Passengers</SelectItem>
-                    <SelectItem value="4">4+ Family Group</SelectItem>
+                    <SelectItem value="4">4 Passengers</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Module 5: SEARCH BUTTON (Exact Match to Screenshot) */}
-              <div className="md:col-span-2 flex items-center justify-end">
+              {/* Primary Search CTA (10% Signal Orange Accent) */}
+              <div className="md:col-span-2 flex items-stretch">
                 <button
                   type="button"
                   onClick={() => {
                     const el = document.getElementById('flights-results-section');
                     el?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="w-full vn-btn-primary py-3 px-4 text-xs font-semibold flex items-center justify-center gap-2 shadow-lg"
+                  className="w-full ae-btn-primary rounded-xl px-4 py-3 text-sm font-semibold gap-2"
                 >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>Search ({filteredFlights.length})</span>
+                  <Search className="w-4 h-4 shrink-0" />
+                  <span className="font-mono tabular-nums">
+                    Search ({filteredFlights.length})
+                  </span>
                 </button>
               </div>
             </div>
@@ -425,223 +615,223 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
         </div>
       </section>
 
-      {/* 3. AI Travel Advisor Drawer / Expandable Search */}
+      {/* 3. Expandable AI Route Advisor Drawer */}
       {aiSearchOpen && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-4 animate-in fade-in duration-300">
-          <div className="rounded-2xl bg-[#1c1815] border border-[#d97a2c]/30 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-[rgba(236,230,220,0.08)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[rgba(217,122,44,0.14)] text-[#d97a2c] flex items-center justify-center">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-display-italic text-2xl text-[#ece6dc]">
-                    AI Travel Concierge
-                  </h3>
-                  <p className="text-xs text-[#8a8278]">
-                    Powered by OpenAI & PostgreSQL pgvector semantic cosine similarity
-                  </p>
-                </div>
+        <section
+          aria-label="AI Route Advisor"
+          className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 ae-animate-in"
+        >
+          <div className="ae-card p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#0F1A2E]/10 pb-3.5">
+              <div>
+                <h2 className="text-lg font-bold text-[#0F1A2E]">
+                  AI Route Advisor
+                </h2>
+                <p className="text-xs text-[#4B5565] mt-0.5">
+                  Describe your destination style, budget, or checked baggage needs in English or Arabic.
+                </p>
               </div>
-
               <button
                 type="button"
+                aria-label="Close AI Advisor"
                 onClick={() => setAiSearchOpen(false)}
-                className="p-1 rounded-full text-[#8a8278] hover:text-[#ece6dc]"
+                className="min-w-[40px] min-h-[40px] p-2 rounded-lg text-[#4B5565] hover:text-[#0F1A2E] hover:bg-[#F4F3EF] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* AI Natural Query Input */}
-            <div className="flex items-center gap-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleAiSearch();
+              }}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+            >
+              <label htmlFor="ai-advisor-input" className="sr-only">
+                Travel preference prompt
+              </label>
               <input
+                id="ai-advisor-input"
                 type="text"
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAiSearch();
-                }}
-                placeholder="Ask in English or Arabic (e.g. 'Warm beach holiday with 35kg luggage under $400' or 'عطلة عائلية دافئة مع حقائب كثيرة')..."
-                className="w-full bg-[#15110e] border border-[rgba(236,230,220,0.12)] rounded-full px-4 py-2.5 text-xs text-[#ece6dc] focus:outline-none focus:border-[#d97a2c]"
+                placeholder="e.g. Warm coastal destination with 35kg baggage under $450"
+                className="flex-1 bg-[#F4F3EF] border border-[#0F1A2E]/15 rounded-xl px-4 py-2.5 text-sm text-[#0F1A2E] placeholder-[#4B5565] focus:outline-none focus:border-[#0F1A2E]"
               />
               <button
-                type="button"
-                onClick={() => handleAiSearch()}
+                type="submit"
                 disabled={isAiLoading || !aiPrompt.trim()}
-                className="vn-btn-primary px-5 py-2.5 text-xs shrink-0 disabled:opacity-45"
+                className="ae-btn-primary px-6 py-2.5 text-sm shrink-0"
               >
                 {isAiLoading ? (
-                  <span className="flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Searching...
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Matching...
                   </span>
                 ) : (
-                  'Query AI'
+                  'Find routes'
                 )}
               </button>
-            </div>
+            </form>
 
-            {/* AI Response Output */}
+            {/* Visible AI Error Banner */}
+            {aiError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl bg-[#E84D22]/10 border border-[#E84D22]/30 p-3.5 text-xs text-[#0F1A2E]"
+              >
+                <AlertCircle className="w-4 h-4 text-[#E84D22] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">AI Advisor request could not be completed</p>
+                  <p className="text-[#4B5565] mt-0.5">{aiError}</p>
+                </div>
+              </div>
+            )}
+
             {aiResponse && (
-              <div className="space-y-4 pt-2">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {aiResponse.matchedDestinations.slice(0, 3).map((d) => (
-                    <div
-                      key={d.id}
-                      className="p-3.5 rounded-[10px] bg-[#15110e] border border-[rgba(236,230,220,0.08)] space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-display-italic text-lg text-[#ece6dc]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                {aiResponse.matchedDestinations.slice(0, 3).map((d) => (
+                  <div
+                    key={d.id}
+                    className="p-4 rounded-xl bg-[#F4F3EF] border border-[#0F1A2E]/10 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-base text-[#0F1A2E]">
                           {d.city}, {d.country}
                         </span>
-                        <span className="font-mono text-[10px] text-[#d97a2c] bg-[rgba(217,122,44,0.14)] px-2 py-0.5 rounded-full">
-                          {Math.round(d.similarityScore * 100)}% Match
+                        <span className="font-mono tabular-nums text-[11px] font-semibold text-[#0F1A2E] bg-white px-2 py-0.5 rounded-md border border-[#0F1A2E]/10">
+                          {Math.round(d.similarityScore * 100)}% match
                         </span>
                       </div>
-                      <p className="text-xs text-[#8a8278] line-clamp-3 leading-relaxed">
+                      <p className="text-xs text-[#4B5565] line-clamp-3 leading-relaxed">
                         {d.content}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const airport = airportsList.find(
-                            (a) => a.city.toLowerCase() === d.city.toLowerCase()
-                          );
-                          if (airport) {
-                            setDestinationCode(airport.code);
-                            setAiSearchOpen(false);
-                          }
-                        }}
-                        className="text-xs font-mono text-[#d97a2c] hover:underline block pt-1"
-                      >
-                        View Direct Flights →
-                      </button>
                     </div>
-                  ))}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const airport = airportsList.find(
+                          (a) => a.city.toLowerCase() === d.city.toLowerCase()
+                        );
+                        if (airport && airport.code !== originCode) {
+                          setDestinationCode(airport.code);
+                          setDepartureDate('');
+                          setAiSearchOpen(false);
+                        }
+                      }}
+                      className="text-xs font-semibold text-[#E84D22] hover:underline text-left cursor-pointer"
+                    >
+                      Apply destination filter →
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>
         </section>
       )}
 
-      {/* 4. Travelers Spot Section (Exact Match to Screenshot) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+      {/* 4. Travelers Spot Destinations */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h2 className="font-display-italic text-3xl sm:text-4xl text-[#ece6dc] tracking-tight">
-              Travelers Spot
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#0F1A2E]">
+              Featured Destinations
             </h2>
-            <p className="text-xs text-[#8a8278] mt-1">
-              Handpicked global destinations operated directly by AeroFlow.
+            <p className="text-sm text-[#4B5565] mt-1">
+              Direct AeroFlow routes with verified cabin inventory.
             </p>
           </div>
 
-          {/* Filter Pills from Screenshot: Popular (active), Near Me, Special Offers */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveSpotFilter('popular')}
-              className={`px-3.5 py-1 rounded-full text-xs font-medium transition-all ${
-                activeSpotFilter === 'popular'
-                  ? 'bg-[#ece6dc] text-[#15110e] font-bold shadow-sm'
-                  : 'bg-[#262220] text-[#8a8278] border border-[rgba(236,230,220,0.08)] hover:text-[#ece6dc]'
-              }`}
-            >
-              Popular
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSpotFilter('near')}
-              className={`px-3.5 py-1 rounded-full text-xs font-medium transition-all ${
-                activeSpotFilter === 'near'
-                  ? 'bg-[#ece6dc] text-[#15110e] font-bold shadow-sm'
-                  : 'bg-[#262220] text-[#8a8278] border border-[rgba(236,230,220,0.08)] hover:text-[#ece6dc]'
-              }`}
-            >
-              Near Me
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSpotFilter('offers')}
-              className={`px-3.5 py-1 rounded-full text-xs font-medium transition-all ${
-                activeSpotFilter === 'offers'
-                  ? 'bg-[#ece6dc] text-[#15110e] font-bold shadow-sm'
-                  : 'bg-[#262220] text-[#8a8278] border border-[rgba(236,230,220,0.08)] hover:text-[#ece6dc]'
-              }`}
-            >
-              Special Offers
-            </button>
+          <div
+            role="tablist"
+            aria-label="Destination highlights filter"
+            className="inline-flex items-center gap-1.5 bg-white border border-[#0F1A2E]/12 rounded-full p-1 self-start sm:self-auto"
+          >
+            {(
+              [
+                { id: 'popular', label: 'Popular' },
+                { id: 'near', label: 'Regional Hubs' },
+                { id: 'offers', label: 'Special Offers' },
+              ] as const
+            ).map((tab) => {
+              const isActive = activeSpotFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveSpotFilter(tab.id)}
+                  className={`min-h-[40px] px-3 sm:px-3.5 py-2 rounded-full text-xs font-semibold inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F1A2E] ${
+                    isActive
+                      ? 'bg-[#0F1A2E] text-white'
+                      : 'text-[#4B5565] hover:text-[#0F1A2E]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* 4 Cards Grid Matching Screenshot */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {travelersSpots.map((spot) => (
-            <div
+          {visibleSpots.map((spot) => (
+            <button
               key={spot.id}
+              type="button"
               onClick={() => {
-                const airport = airportsList.find((a) => a.code === spot.code);
-                if (airport) {
-                  setDestinationCode(airport.code);
-                  const el = document.getElementById('flights-results-section');
-                  el?.scrollIntoView({ behavior: 'smooth' });
-                }
+                setRouteError(null);
+                startResultsTransition(() => {
+                  if (originCode === spot.code) {
+                    setOriginCode('ALL');
+                  }
+                  setDestinationCode(spot.code);
+                  setDepartureDate('');
+                });
+                const el = document.getElementById('flights-results-section');
+                el?.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="group relative overflow-hidden rounded-2xl bg-[#1c1815] border border-[rgba(236,230,220,0.08)] hover:border-[rgba(236,230,220,0.20)] transition-all cursor-pointer shadow-xl flex flex-col justify-between"
+              className="group text-left overflow-hidden rounded-xl bg-white border border-[#0F1A2E]/12 hover:border-[#0F1A2E]/35 transition-colors shadow-[0_2px_10px_-6px_rgba(15,26,46,0.12)] flex flex-col cursor-pointer"
             >
-              {/* Card Image with Badges */}
-              <div className="relative h-48 sm:h-52 w-full overflow-hidden">
+              <div className="relative h-48 w-full overflow-hidden bg-[#0F1A2E]">
                 <Image
                   src={spot.image}
                   alt={spot.title}
                   fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#1c1815] via-transparent to-black/30" />
-
-                {/* Discount Tag Badge matching screenshot */}
-                <div className="absolute top-3 left-3 px-2 py-0.5 rounded-[4px] bg-[#d97a2c] text-[#15110e] text-[10px] font-mono font-bold flex items-center gap-1 shadow-md">
-                  <Tag className="w-2.5 h-2.5" />
-                  <span>{spot.badge}</span>
-                </div>
-
-                {/* Heart wishlist button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                  }}
-                  className="absolute top-3 right-3 w-7 h-7 rounded-full bg-[#15110e]/70 text-[#ece6dc] hover:text-[#d97a2c] flex items-center justify-center transition-colors backdrop-blur-sm"
-                >
-                  <Heart className="w-3.5 h-3.5" />
-                </button>
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#E84D22] text-white font-mono text-[11px] font-semibold">
+                  {spot.badge}
+                </span>
               </div>
 
-              {/* Card Information */}
-              <div className="p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base text-[#ece6dc] group-hover:text-[#d97a2c] transition-colors truncate">
+              <div className="p-4 space-y-2 w-full">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-base text-[#0F1A2E] group-hover:text-[#E84D22] transition-colors truncate">
                     {spot.title}
                   </h3>
-                  <div className="flex items-center gap-1 text-[11px] font-mono text-[#d97a2c]">
-                    <Star className="w-3 h-3 fill-current" />
+                  <div className="flex items-center gap-1 text-xs font-mono tabular-nums text-[#0F1A2E] shrink-0">
+                    <Star className="w-3.5 h-3.5 text-[#E84D22] fill-current" />
                     <span>{spot.rating}</span>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#8a8278] text-[11px]">{spot.location}</span>
-                  <div className="text-right">
-                    <span className="text-[10px] text-[#8a8278] mr-1">From</span>
-                    <span className="font-mono text-sm font-bold text-[#d97a2c]">
+                  <span className="text-[#4B5565] font-mono">{spot.location}</span>
+                  <div className="font-mono tabular-nums">
+                    <span className="text-[#4B5565] mr-1">From</span>
+                    <span className="text-sm font-bold text-[#0F1A2E]">
                       ${spot.price}
                     </span>
                   </div>
                 </div>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </section>
@@ -649,157 +839,222 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
       {/* 5. Available Direct Flights List */}
       <section
         id="flights-results-section"
-        className="max-w-7xl mx-auto px-4 sm:px-6 pb-20 space-y-4 pt-4"
+        className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-20 space-y-5"
       >
-        <div className="flex items-baseline justify-between border-b border-[rgba(236,230,220,0.08)] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#0F1A2E]/12 pb-4">
           <div>
-            <h3 className="font-display-italic text-2xl sm:text-3xl text-[#ece6dc]">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#0F1A2E]">
               Available Direct Flights
-            </h3>
-            <p className="text-xs text-[#8a8278] mt-0.5">
-              Select a flight to view interactive cabin map, hold seats with Redis 10m TTL, and add luggage.
+            </h2>
+            <p className="text-sm text-[#4B5565] mt-1">
+              Select a flight to view live cabin availability for{' '}
+              <span className="font-mono tabular-nums font-semibold text-[#0F1A2E]">
+                {passengerCount}
+              </span>{' '}
+              {passengerCount === 1 ? 'passenger' : 'passengers'}.
             </p>
           </div>
-          <span className="font-mono text-xs text-[#8a8278]">
-            {filteredFlights.length} Flights Found
-          </span>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono tabular-nums text-xs font-medium text-[#4B5565]">
+              {filteredFlights.length}{' '}
+              {filteredFlights.length === 1 ? 'flight' : 'flights'} found
+            </span>
+
+            <div className="flex items-center gap-1.5 bg-white border border-[#0F1A2E]/15 rounded-lg px-2.5 py-1">
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#4B5565]" />
+              <label htmlFor="sort-flights" className="sr-only">
+                Sort flights
+              </label>
+              <Select
+                value={sortBy}
+                onValueChange={(val) =>
+                  startResultsTransition(() => setSortBy(val as SortOption))
+                }
+              >
+                <SelectTrigger
+                  id="sort-flights"
+                  className="min-h-[40px] h-10 px-1 py-0 text-xs font-semibold border-none hover:bg-transparent"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="price_asc">Lowest fare</SelectItem>
+                  <SelectItem value="duration_asc">Shortest duration</SelectItem>
+                  <SelectItem value="departure_asc">Earliest departure</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
         </div>
 
-        {filteredFlights.length === 0 ? (
-          <div className="py-16 text-center rounded-2xl bg-[#1c1815] border border-[rgba(236,230,220,0.08)] space-y-3">
-            <Plane className="w-8 h-8 mx-auto text-[#8a8278] transform -rotate-45" />
-            <p className="font-display-italic text-xl text-[#ece6dc]">
-              No flights match your exact route criteria
-            </p>
-            <p className="text-xs text-[#8a8278]">
-              Try resetting your origin or destination dropdowns to view all routes.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setOriginCode('ALL');
-                setDestinationCode('ALL');
-              }}
-              className="vn-btn-secondary text-xs px-4 py-2 mt-2"
-            >
-              Show All Flights
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredFlights.map((flight) => {
-              const dep = new Date(flight.departureTime);
-              const arr = new Date(flight.arrivalTime);
-              const durationHrs = Math.floor((arr.getTime() - dep.getTime()) / 3600000);
-              const durationMins = Math.floor(
-                ((arr.getTime() - dep.getTime()) % 3600000) / 60000
-              );
-
-              return (
-                <div
-                  key={flight.id}
-                  className="rounded-2xl bg-[#1c1815] border border-[rgba(236,230,220,0.08)] p-5 sm:p-6 shadow-xl hover:border-[rgba(236,230,220,0.20)] transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+        <div
+          className={`transition-opacity duration-150 ${
+            isUpdatingResults ? 'opacity-60' : 'opacity-100'
+          }`}
+        >
+          {filteredFlights.length === 0 ? (
+            <div className="ae-card py-14 px-6 text-center space-y-3">
+              <Plane className="w-8 h-8 mx-auto text-[#4B5565] -rotate-45" />
+              <h3 className="text-lg font-bold text-[#0F1A2E]">
+                No flights match your selected criteria
+              </h3>
+              <p className="text-sm text-[#4B5565] max-w-md mx-auto">
+                {departureDate
+                  ? `No scheduled departures were found on ${format(parseISO(departureDate), 'dd MMM yyyy')} for this route and passenger count.`
+                  : 'Try broadening your airport, cabin class, or passenger filters to view available departures.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                {departureDate && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startResultsTransition(() => setDepartureDate(''))
+                    }
+                    className="ae-btn-primary text-xs px-5 py-2.5"
+                  >
+                    Show all upcoming dates
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="ae-btn-secondary text-xs px-5 py-2.5"
                 >
-                  {/* Left: Flight Details */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-10">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#ece6dc] px-2.5 py-0.5 rounded-full bg-[#262220] border border-[rgba(236,230,220,0.10)]">
-                          {flight.flightNumber}
-                        </span>
-                        <span className="font-display-italic text-sm text-[#8a8278]">
-                          {flight.aircraftModel}
-                        </span>
-                      </div>
+                  Reset all filters
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredFlights.map((flight) => {
+                const dep = new Date(flight.departureTime);
+                const arr = new Date(flight.arrivalTime);
+                const durationHrs = Math.floor(
+                  (arr.getTime() - dep.getTime()) / 3600000
+                );
+                const durationMins = Math.floor(
+                  ((arr.getTime() - dep.getTime()) % 3600000) / 60000
+                );
+                const perPaxPrice = parseFloat(flight.basePrice);
+                const estTotal = perPaxPrice * passengerCount;
 
-                      {/* Route Times */}
-                      <div className="flex items-center gap-5 mt-3">
-                        <div>
-                          <div className="font-mono text-2xl font-bold text-[#ece6dc]">
-                            {flight.origin.code}
-                          </div>
-                          <div className="font-display-italic text-xs text-[#8a8278]">
-                            {flight.origin.city}
-                          </div>
-                          <div className="font-mono text-[11px] text-[#8a8278] mt-0.5">
-                            {dep.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col items-center px-2">
-                          <span className="text-[10px] font-mono text-[#d97a2c]">
-                            {durationHrs}h {durationMins}m
+                return (
+                  <article
+                    key={flight.id}
+                    className="ae-card p-5 sm:p-6 hover:border-[#0F1A2E]/30 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-6 ae-animate-in"
+                  >
+                    {/* Left: Flight Schedule & Route */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-10">
+                      <div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-xs font-semibold text-[#0F1A2E] px-2.5 py-0.5 rounded-md bg-[#F4F3EF] border border-[#0F1A2E]/10">
+                            {flight.flightNumber}
                           </span>
-                          <div className="w-16 sm:w-24 h-[1px] bg-[rgba(236,230,220,0.14)] relative my-1">
-                            <Plane className="w-3 h-3 text-[#8a8278] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transform rotate-90" />
-                          </div>
-                          <span className="text-[9px] font-mono text-[#8a8278]">NONSTOP</span>
+                          <span className="text-xs font-medium text-[#4B5565]">
+                            {flight.aircraftModel}
+                          </span>
                         </div>
 
-                        <div>
-                          <div className="font-mono text-2xl font-bold text-[#ece6dc]">
-                            {flight.destination.code}
+                        <div className="flex items-center gap-4 sm:gap-6 mt-3">
+                          <div>
+                            <div className="font-mono text-2xl font-bold text-[#0F1A2E] tabular-nums">
+                              {flight.origin.code}
+                            </div>
+                            <div className="text-xs text-[#4B5565]">
+                              {flight.origin.city}
+                            </div>
+                            <div className="font-mono tabular-nums text-xs font-medium text-[#0F1A2E] mt-0.5">
+                              {dep.toLocaleTimeString('en-US', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
                           </div>
-                          <div className="font-display-italic text-xs text-[#8a8278]">
-                            {flight.destination.city}
+
+                          <div className="flex flex-col items-center px-2">
+                            <span className="font-mono tabular-nums text-[11px] font-semibold text-[#0F1A2E]">
+                              {durationHrs}h {durationMins}m
+                            </span>
+                            <div className="w-16 sm:w-24 h-px bg-[#0F1A2E]/20 relative my-1.5">
+                              <Plane className="w-3.5 h-3.5 text-[#E84D22] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 bg-white px-0.5" />
+                            </div>
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-[#4B5565]">
+                              Nonstop
+                            </span>
                           </div>
-                          <div className="font-mono text-[11px] text-[#8a8278] mt-0.5">
-                            {arr.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+
+                          <div>
+                            <div className="font-mono text-2xl font-bold text-[#0F1A2E] tabular-nums">
+                              {flight.destination.code}
+                            </div>
+                            <div className="text-xs text-[#4B5565]">
+                              {flight.destination.city}
+                            </div>
+                            <div className="font-mono tabular-nums text-xs font-medium text-[#0F1A2E] mt-0.5">
+                              {arr.toLocaleTimeString('en-US', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
                           </div>
+                        </div>
+                      </div>
+
+                      <div className="sm:border-l border-[#0F1A2E]/10 sm:pl-6 space-y-2 text-xs">
+                        <div className="flex items-center gap-1.5 font-mono font-medium text-[#0F1A2E]">
+                          <CalendarIcon className="w-3.5 h-3.5 text-[#4B5565]" />
+                          <span>
+                            {dep.toLocaleDateString('en-US', {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums text-[11px]">
+                          <span className="px-2 py-0.5 rounded-md bg-[#F4F3EF] text-[#0F1A2E] border border-[#0F1A2E]/10">
+                            {flight.businessAvailable} Business open
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-[#F4F3EF] text-[#0F1A2E] border border-[#0F1A2E]/10">
+                            {flight.economyAvailable} Economy open
+                          </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Cabin Details & Date */}
-                    <div className="sm:border-l border-[rgba(236,230,220,0.08)] sm:pl-6 space-y-1 text-xs text-[#8a8278]">
-                      <div className="flex items-center gap-1.5 font-mono text-[#ece6dc]">
-                        <CalendarIcon className="w-3.5 h-3.5 text-[#8a8278]" />
-                        <span>
-                          {dep.toLocaleDateString('en-US', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                    {/* Right: Fare & Select CTA */}
+                    <div className="flex items-center justify-between lg:justify-end gap-6 border-t lg:border-t-0 border-[#0F1A2E]/10 pt-4 lg:pt-0">
+                      <div className="text-left lg:text-right">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#4B5565] block">
+                          {passengerCount > 1
+                            ? `${passengerCount} Passengers Est.`
+                            : 'Fare Per Passenger'}
+                        </span>
+                        <span className="font-mono tabular-nums text-2xl font-bold text-[#0F1A2E]">
+                          ${estTotal.toFixed(2)}
+                        </span>
+                        <span className="font-mono tabular-nums text-[11px] text-[#4B5565] block">
+                          {passengerCount > 1
+                            ? `$${perPaxPrice.toFixed(2)} × ${passengerCount}`
+                            : 'Cabin bag & checked allowance included'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 pt-1 font-mono text-[11px]">
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[#262220] text-[#ece6dc]">
-                          {flight.businessAvailable} Suites Free
-                        </span>
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[#262220] text-[#ece6dc]">
-                          {flight.economyAvailable} Economy Free
-                        </span>
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Right: Fare & CTA Button */}
-                  <div className="flex items-center justify-between lg:justify-end gap-6 border-t lg:border-t-0 border-[rgba(236,230,220,0.08)] pt-4 lg:pt-0">
-                    <div className="text-left lg:text-right">
-                      <span className="text-[10px] font-mono uppercase tracking-widest text-[#8a8278] block">
-                        Fares From
-                      </span>
-                      <span className="font-mono text-2xl font-bold text-[#ece6dc]">
-                        ${parseFloat(flight.basePrice).toFixed(2)}
-                      </span>
-                      <span className="text-[10px] text-[#8a8278] block font-mono">
-                        Included luggage free
-                      </span>
+                      <Link
+                        href={`/flights/${flight.id}?passengers=${passengerCount}`}
+                        className="ae-btn-primary py-3 px-6 text-xs sm:text-sm font-semibold gap-2 group shrink-0"
+                      >
+                        <span>Select Seats</span>
+                        <ArrowRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                      </Link>
                     </div>
-
-                    <Link
-                      href={`/flights/${flight.id}`}
-                      className="vn-btn-primary py-3 px-6 text-xs font-semibold flex items-center gap-2 group"
-                    >
-                      <span>Select Seats & Luggage</span>
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

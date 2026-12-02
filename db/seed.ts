@@ -2,7 +2,7 @@ import * as dotenv from 'dotenv';
 dotenv.config({ path: '.env.local' });
 dotenv.config();
 
-import { db, dbPool } from './index';
+import { db } from './index';
 import {
   airports,
   aircraftLayouts,
@@ -55,7 +55,7 @@ async function seed() {
     { code: 'HND', name: 'Tokyo Haneda International', city: 'Tokyo', country: 'Japan' },
   ];
 
-  const insertedAirports = await db
+  await db
     .insert(airports)
     .values(airportData)
     .onConflictDoNothing()
