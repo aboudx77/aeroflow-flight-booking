@@ -968,6 +968,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                               {dep.toLocaleTimeString('en-US', {
                                 hour: '2-digit',
                                 minute: '2-digit',
+                                timeZone: 'UTC',
                               })}
                             </div>
                           </div>
@@ -995,6 +996,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                               {arr.toLocaleTimeString('en-US', {
                                 hour: '2-digit',
                                 minute: '2-digit',
+                                timeZone: 'UTC',
                               })}
                             </div>
                           </div>
@@ -1009,6 +1011,7 @@ export const FlightSearchPortal: React.FC<FlightSearchPortalProps> = ({
                               weekday: 'short',
                               month: 'short',
                               day: 'numeric',
+                              timeZone: 'UTC',
                             })}
                           </span>
                         </div>

@@ -377,6 +377,7 @@ export default async function BookingSuccessPage({
                   {depDate.toLocaleTimeString('en-US', {
                     hour: '2-digit',
                     minute: '2-digit',
+                    timeZone: 'UTC',
                   })}
                 </div>
               </div>
@@ -393,6 +394,7 @@ export default async function BookingSuccessPage({
                     weekday: 'short',
                     month: 'short',
                     day: 'numeric',
+                    timeZone: 'UTC',
                   })}
                 </span>
               </div>
@@ -408,6 +410,7 @@ export default async function BookingSuccessPage({
                   {arrDate.toLocaleTimeString('en-US', {
                     hour: '2-digit',
                     minute: '2-digit',
+                    timeZone: 'UTC',
                   })}
                 </div>
               </div>

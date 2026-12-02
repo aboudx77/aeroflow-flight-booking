@@ -526,6 +526,7 @@ const FlightSeatBookingViewInner: React.FC<FlightSeatBookingViewProps> = ({
                     weekday: 'short',
                     month: 'short',
                     day: 'numeric',
+                    timeZone: 'UTC',
                   })}
                 </span>
               </div>
@@ -536,6 +537,7 @@ const FlightSeatBookingViewInner: React.FC<FlightSeatBookingViewProps> = ({
                   {depDate.toLocaleTimeString('en-US', {
                     hour: '2-digit',
                     minute: '2-digit',
+                    timeZone: 'UTC',
                   })}{' '}
                   • {durationHours}h {durationMins}m nonstop
                 </span>
